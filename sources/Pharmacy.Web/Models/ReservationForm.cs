@@ -9,7 +9,7 @@ public sealed class ReservationForm
     [Display(Name = "Ваше имя")]
     public string Name { get; set; } = string.Empty;
 
-    [Required, RegularExpression(@"^\+?[0-9 ()-]{10,20}$", ErrorMessage = "Укажите телефон из 10–15 цифр.")]
+    [Required, StringLength(20), RegularExpression(@"^\+?(?=(?:[ ()-]*[0-9]){10,15}[ ()-]*$)[0-9 ()-]+$", ErrorMessage = "Укажите телефон из 10–15 цифр.")]
     [Display(Name = "Телефон")]
     public string Phone { get; set; } = string.Empty;
 

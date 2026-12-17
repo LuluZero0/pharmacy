@@ -34,6 +34,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ReservationService>();
 var connection = builder.Configuration.GetConnectionString("Pharmacy");
+if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(connection))
+{
+    throw new InvalidOperationException("Для серверного запуска задайте ConnectionStrings__Pharmacy.");
+}
 builder.Services.AddDbContext<PharmacyDbContext>(options =>
 {
     if (string.IsNullOrWhiteSpace(connection))
@@ -51,12 +55,29 @@ if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<PharmacyDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    if (string.IsNullOrWhiteSpace(connection))
+    {
+        await db.Database.EnsureCreatedAsync();
+    }
+    else
+    {
+        await db.Database.MigrateAsync();
+    }
     await DemoData.SeedAsync(db, scope.ServiceProvider.GetRequiredService<TimeProvider>());
-    await StaffAccountSeeder.SeedAsync(scope.ServiceProvider, app.Configuration);
+    if (!string.IsNullOrWhiteSpace(app.Configuration["Staff:Username"]) ||
+        !string.IsNullOrWhiteSpace(app.Configuration["Staff:Password"]))
+    {
+        await StaffAccountSeeder.SeedAsync(scope.ServiceProvider, app.Configuration);
+    }
 }
 else
 {
+    if (app.Configuration.GetValue<bool>("Staff:Bootstrap"))
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        await StaffAccountSeeder.SeedAsync(scope.ServiceProvider, app.Configuration);
+    }
+
     app.UseExceptionHandler("/error");
     app.UseHsts();
     app.UseHttpsRedirection();
@@ -67,6 +88,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGet("/error", () => Results.Problem("Не удалось выполнить запрос."));
 app.Run();
 
 public partial class Program { }

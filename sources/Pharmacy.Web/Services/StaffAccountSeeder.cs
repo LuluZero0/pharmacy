@@ -11,7 +11,7 @@ public static class StaffAccountSeeder
         var password = configuration["Staff:Password"];
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
         {
-            return;
+            throw new InvalidOperationException("Для создания сотрудника задайте Staff:Username и Staff:Password.");
         }
 
         var users = services.GetRequiredService<UserManager<IdentityUser>>();

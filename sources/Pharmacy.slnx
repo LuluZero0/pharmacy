@@ -3,4 +3,5 @@
   <Project Path="Pharmacy.Infrastructure/Pharmacy.Infrastructure.csproj" />
   <Project Path="Pharmacy.Web/Pharmacy.Web.csproj" />
   <Project Path="tests/Pharmacy.Tests/Pharmacy.Tests.csproj" />
+  <Project Path="tests/Pharmacy.Web.Tests/Pharmacy.Web.Tests.csproj" />
 </Solution>
