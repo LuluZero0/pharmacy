@@ -1,0 +1,85 @@
+@model CatalogViewModel
+@{
+    ViewData["Title"] = "Каталог";
+    var categories = new[] { "Лекарства", "Медтехника", "Витамины", "Перевязочные", "Уход" };
+}
+<div class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+            <span class="eyebrow"><span class="eyebrow-line"></span> Аптечный каталог</span>
+            <h1 id="hero-title">Найдите нужное<br />в аптеке</h1>
+            <p>Проверьте наличие и забронируйте товары для получения в аптеке.</p>
+            <form class="hero-search" method="get" action="/#catalog">
+                <label class="sr-only" for="search">Поиск по названию</label>
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                <input id="search" name="q" value="@Model.Query" placeholder="Название товара или форма" maxlength="100" />
+                <button type="submit">Найти <span aria-hidden="true">→</span></button>
+            </form>
+            <div class="hero-note"><span class="note-check">✓</span> Бронирование без оплаты на сайте</div>
+        </div>
+        <div class="hero-art" aria-hidden="true"><img src="/images/pharmacy-hero.svg" alt="" /></div>
+    </section>
+
+    <section class="catalog-section" id="catalog" aria-labelledby="catalog-title">
+        <div class="section-heading">
+            <div><span class="eyebrow"><span class="eyebrow-line"></span> Ассортимент</span><h2 id="catalog-title">Каталог товаров</h2></div>
+            <span class="result-count">Найдено: @Model.Items.Count</span>
+        </div>
+        <div class="filters">
+            <nav class="category-list" aria-label="Категории товаров">
+                <a class="chip @(string.IsNullOrEmpty(Model.Category) ? "active" : "")" href="/?q=@Uri.EscapeDataString(Model.Query ?? "")&sort=@Model.Sort#catalog">Все товары</a>
+                @foreach (var category in categories)
+                {
+                    <a class="chip @(Model.Category == category ? "active" : "")" href="/?category=@Uri.EscapeDataString(category)&q=@Uri.EscapeDataString(Model.Query ?? "")&sort=@Model.Sort#catalog">@category</a>
+                }
+            </nav>
+            <form method="get" action="/#catalog" class="sort-form">
+                <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="category" value="@Model.Category" />
+                <label class="sr-only" for="sort">Сортировка</label>
+                <select id="sort" name="sort" data-auto-submit>
+                    <option value="" selected="@(string.IsNullOrEmpty(Model.Sort))">По умолчанию</option>
+                    <option value="price-asc" selected="@(Model.Sort == "price-asc")">Сначала дешевле</option>
+                    <option value="price-desc" selected="@(Model.Sort == "price-desc")">Сначала дороже</option>
+                </select>
+                <noscript><button type="submit">Применить</button></noscript>
+            </form>
+        </div>
+        @if (Model.Items.Count == 0)
+        {
+            <div class="empty-state"><h3>Товары не найдены</h3><p>Измените запрос или выберите другую категорию.</p><a class="button" href="/#catalog">Сбросить фильтры</a></div>
+        }
+        else
+        {
+            <div class="product-grid">
+                @foreach (var item in Model.Items)
+                {
+                    <article class="product-card">
+                        <a class="product-image" href="/products/@item.Product.Id" aria-label="Карточка товара @item.Product.Name">
+                            @await Html.PartialAsync("_ProductArt", item.Product.Category)
+                            <span class="stock-badge"><span></span> В наличии</span>
+                        </a>
+                        <div class="product-body">
+                            <span class="product-category">@item.Product.Category</span>
+                            <h3><a href="/products/@item.Product.Id">@item.Product.Name</a></h3>
+                            <p>@item.Product.Form</p>
+                            <div class="card-bottom">
+                                <strong>@((item.Product.PriceKopecks / 100m).ToString("N0", CultureInfo.GetCultureInfo("ru-RU"))) ₽</strong>
+                                <a class="card-action" href="/products/@item.Product.Id" aria-label="Открыть @item.Product.Name">↗</a>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+    <section class="how-section" id="how-it-works" aria-labelledby="how-title">
+        <span class="eyebrow"><span class="eyebrow-line"></span> Порядок действий</span>
+        <h2 id="how-title">Как забронировать</h2>
+        <div class="steps">
+            <div><span>01</span><h3>Выберите товар</h3><p>Откройте карточку и проверьте наличие.</p></div>
+            <div><span>02</span><h3>Оставьте контакты</h3><p>Укажите количество и отправьте бронь.</p></div>
+            <div><span>03</span><h3>Получите в аптеке</h3><p>Сотрудник подтвердит бронь перед выдачей.</p></div>
+        </div>
+    </section>
+</div>
