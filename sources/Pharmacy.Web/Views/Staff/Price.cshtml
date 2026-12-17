@@ -1,0 +1,17 @@
+@model PriceForm
+@{
+    ViewData["Title"] = "Изменение цены";
+}
+<div class="shell inner-page">
+    <div class="auth-card panel">
+        <a class="back-link" href="/staff#products">← В кабинет</a>
+        <h1 class="page-title">Изменение цены</h1>
+        <p>@ViewData["ProductName"]</p>
+        <form class="panel-form" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="validation"></div>
+            <label asp-for="Price"></label><input asp-for="Price" type="number" min="0.01" max="1000000" step="0.01" required />
+            <button class="button" type="submit">Сохранить</button>
+        </form>
+    </div>
+</div>

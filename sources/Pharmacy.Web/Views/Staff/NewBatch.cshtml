@@ -1,0 +1,27 @@
+@model BatchForm
+@{
+    ViewData["Title"] = "Новая партия";
+    var products = (IReadOnlyList<Product>)ViewData["Products"]!;
+}
+<div class="shell inner-page">
+    <div class="auth-card panel">
+        <a class="back-link" href="/staff#batches">← В кабинет</a>
+        <h1 class="page-title">Новая партия</h1>
+        <form class="panel-form" method="post" action="/staff/batches/new">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="validation"></div>
+            <label asp-for="ProductId"></label>
+            <select asp-for="ProductId" required>
+                <option value="">Выберите товар</option>
+                @foreach (var product in products)
+                {
+                    <option value="@product.Id">@product.Name</option>
+                }
+            </select>
+            <label asp-for="Series"></label><input asp-for="Series" required />
+            <label asp-for="ExpiresOn"></label><input asp-for="ExpiresOn" type="date" required />
+            <label asp-for="Quantity"></label><input asp-for="Quantity" type="number" min="1" max="100000" required />
+            <button class="button" type="submit">Добавить партию</button>
+        </form>
+    </div>
+</div>

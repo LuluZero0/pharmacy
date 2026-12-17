@@ -64,7 +64,7 @@
                             <h3><a href="/products/@item.Product.Id">@item.Product.Name</a></h3>
                             <p>@item.Product.Form</p>
                             <div class="card-bottom">
-                                <strong>@((item.Product.PriceKopecks / 100m).ToString("N0", CultureInfo.GetCultureInfo("ru-RU"))) ₽</strong>
+                                <strong>@((item.Product.PriceKopecks / 100m).ToString(item.Product.PriceKopecks % 100 == 0 ? "N0" : "N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</strong>
                                 <a class="card-action" href="/products/@item.Product.Id" aria-label="Открыть @item.Product.Name">↗</a>
                             </div>
                         </div>

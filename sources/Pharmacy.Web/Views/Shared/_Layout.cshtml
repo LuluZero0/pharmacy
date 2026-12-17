@@ -20,7 +20,9 @@
                 <a href="/#catalog">Каталог</a>
                 <a href="/#how-it-works">Как забронировать</a>
             </nav>
-            @await RenderSectionAsync("HeaderActions", required: false)
+            <a class="header-action" href="/staff">
+                <span aria-hidden="true">◎</span> @(User.Identity?.IsAuthenticated == true ? "Кабинет" : "Сотрудникам")
+            </a>
         </div>
     </header>
     <main id="main">@RenderBody()</main>

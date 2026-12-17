@@ -12,7 +12,7 @@
             <h1>@product.Name</h1>
             <p class="detail-form">@product.Form</p>
             <p>@product.Description</p>
-            <div class="detail-price">@((product.PriceKopecks / 100m).ToString("N0", CultureInfo.GetCultureInfo("ru-RU"))) ₽</div>
+            <div class="detail-price">@((product.PriceKopecks / 100m).ToString(product.PriceKopecks % 100 == 0 ? "N0" : "N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</div>
             <span class="stock-badge static"><span></span> Доступно упаковок: @Model.Item.Available</span>
             <form class="reservation-form" method="post" action="/products/@product.Id/reserve">
                 @Html.AntiForgeryToken()
