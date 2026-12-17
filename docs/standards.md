@@ -8,4 +8,3 @@
 
 - [ГОСТ 34.602-2020, каталог Росстандарта](https://protect.gost.ru/gost/details/5876f733-ee91-431a-8cb6-9e02ea2436ac)
 - [ГОСТ 19.404-79, каталог Росстандарта](https://protect.gost.ru/gost/details/0db608d7-ffa8-41e4-b58b-e406b308b92a)
-
