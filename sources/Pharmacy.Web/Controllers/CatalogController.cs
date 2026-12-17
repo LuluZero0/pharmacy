@@ -1,0 +1,98 @@
+namespace Pharmacy.Web.Controllers;
+
+using System.Data.Common;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Pharmacy.Infrastructure;
+using Pharmacy.Web.Models;
+
+/// <summary>Публичный каталог и бронирование товаров.</summary>
+public sealed class CatalogController(PharmacyDbContext db, ReservationService reservations, TimeProvider clock,
+    ILogger<CatalogController> logger) : Controller
+{
+    private readonly PharmacyDbContext db = db;
+    private readonly ReservationService reservations = reservations;
+    private readonly TimeProvider clock = clock;
+    private readonly ILogger<CatalogController> logger = logger;
+
+    [HttpGet("/")]
+    public async Task<IActionResult> Index(string? q, string? category, string? sort, CancellationToken cancellationToken)
+    {
+        var items = await this.LoadItemsAsync(cancellationToken);
+        var categories = items.Select(item => item.Product.Category).Distinct().Order().ToArray();
+        var total = items.Count;
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            items = items.Where(item => item.Product.Name.Contains(q.Trim(), StringComparison.CurrentCultureIgnoreCase)
+                || item.Product.Form.Contains(q.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
+        }
+
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            items = items.Where(item => item.Product.Category == category).ToList();
+        }
+
+        items = sort switch
+        {
+            "price-asc" => items.OrderBy(item => item.Product.PriceKopecks).ToList(),
+            "price-desc" => items.OrderByDescending(item => item.Product.PriceKopecks).ToList(),
+            _ => items.OrderBy(item => item.Product.Id).ToList()
+        };
+        return this.View(new CatalogViewModel(items, categories, q, category, sort, total));
+    }
+
+    [HttpGet("/products/{id:int}")]
+    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+    {
+        var item = (await this.LoadItemsAsync(cancellationToken)).SingleOrDefault(entry => entry.Product.Id == id);
+        return item is null ? this.NotFound() : this.View(new ProductViewModel(item, new ReservationForm()));
+    }
+
+    [HttpPost("/products/{id:int}/reserve"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reserve(int id, ReservationForm form, CancellationToken cancellationToken)
+    {
+        if (this.ModelState.IsValid)
+        {
+            try
+            {
+                var number = await this.reservations.CreateAsync(id, form.Quantity, form.Name, form.Phone, cancellationToken);
+                return this.RedirectToAction(nameof(Receipt), new { number });
+            }
+            catch (InvalidOperationException exception)
+            {
+                this.ModelState.AddModelError(string.Empty, exception.Message);
+            }
+            catch (Exception exception) when (exception is DbUpdateException or DbException)
+            {
+                this.logger.LogWarning(exception, "Не удалось создать бронь для товара {ProductId}", id);
+                this.ModelState.AddModelError(string.Empty, "Остаток изменился. Обновите страницу и повторите попытку.");
+            }
+        }
+
+        var item = (await this.LoadItemsAsync(cancellationToken)).SingleOrDefault(entry => entry.Product.Id == id);
+        return item is null ? this.NotFound() : this.View("Details", new ProductViewModel(item, form));
+    }
+
+    [HttpGet("/receipt/{number:int}")]
+    public IActionResult Receipt(int number)
+    {
+        if (number <= 0)
+        {
+            return this.NotFound();
+        }
+
+        return this.View(number);
+    }
+
+    private async Task<List<CatalogItem>> LoadItemsAsync(CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(this.clock.GetUtcNow().UtcDateTime);
+        var products = await this.db.Products.AsNoTracking().Where(item => item.IsActive).ToListAsync(cancellationToken);
+        var batches = await this.db.Batches.AsNoTracking().Where(item => item.ExpiresOn >= today)
+            .ToListAsync(cancellationToken);
+        var available = batches.GroupBy(item => item.ProductId)
+            .ToDictionary(group => group.Key, group => group.Sum(item => item.Available));
+        return products.Select(product => new CatalogItem(product, available.GetValueOrDefault(product.Id)))
+            .Where(item => item.Available > 0).ToList();
+    }
+}
