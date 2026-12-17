@@ -1,0 +1,21 @@
+@model StaffLoginForm
+@{
+    ViewData["Title"] = "Вход сотрудника";
+}
+<div class="shell inner-page">
+    <div class="auth-card panel">
+        <a class="back-link" href="/">← На главную</a>
+        <span class="eyebrow"><span class="eyebrow-line"></span> Кабинет</span>
+        <h1 class="page-title">Вход сотрудника</h1>
+        <p>Войдите для обработки броней и учёта партий.</p>
+        <form class="panel-form" method="post" action="/staff/login">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="validation"></div>
+            <label asp-for="Username"></label>
+            <input asp-for="Username" autocomplete="username" required />
+            <label asp-for="Password"></label>
+            <input asp-for="Password" autocomplete="current-password" required />
+            <button type="submit" class="button">Войти <span aria-hidden="true">→</span></button>
+        </form>
+    </div>
+</div>
