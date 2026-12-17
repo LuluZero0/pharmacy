@@ -1,0 +1,38 @@
+name: macOS build and launch
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Check launcher
+        run: |
+          bash -n Start-Pharmacy.command
+          test -x Start-Pharmacy.command
+      - name: Build and test
+        run: |
+          dotnet restore sources/Pharmacy.slnx --configfile NuGet.Config
+          dotnet build sources/Pharmacy.slnx -c Release --no-restore
+          dotnet test sources/Pharmacy.slnx -c Release --no-build
+      - name: Smoke test launcher
+        env:
+          PHARMACY_OPEN_BROWSER: "0"
+          PHARMACY_PORT: "5188"
+        run: |
+          ./Start-Pharmacy.command > "$RUNNER_TEMP/pharmacy-macos.log" 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          if ! curl --noproxy '*' --retry 90 --retry-connrefused --retry-delay 2 -fsS http://localhost:5188/ > /dev/null; then
+            cat "$RUNNER_TEMP/pharmacy-macos.log"
+            exit 1
+          fi
+          curl --noproxy '*' -fsS http://localhost:5188/staff/login > /dev/null
+          kill -0 "$app_pid"

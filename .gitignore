@@ -80,3 +80,10 @@ Testing/
 TestResults/
 .env
 *.user
+.local/
+.DS_Store
+.AppleDouble
+._*
+.Spotlight-V100/
+__pycache__/
+*.pyc
