@@ -15,6 +15,7 @@ public sealed class PharmacyDbContext(DbContextOptions<PharmacyDbContext> option
     public DbSet<Reservation> Reservations => this.Set<Reservation>();
     public DbSet<Allocation> Allocations => this.Set<Allocation>();
     public DbSet<DispenseRecord> Dispenses => this.Set<DispenseRecord>();
+    public DbSet<StockAdjustment> StockAdjustments => this.Set<StockAdjustment>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder builder)
@@ -56,5 +57,9 @@ public sealed class PharmacyDbContext(DbContextOptions<PharmacyDbContext> option
         dispense.HasOne<Reservation>().WithMany().HasForeignKey(item => item.ReservationId).OnDelete(DeleteBehavior.Restrict);
         dispense.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         dispense.HasIndex(item => item.ReservationId).IsUnique();
+        var adjustment = builder.Entity<StockAdjustment>();
+        adjustment.Property(item => item.Reason).HasMaxLength(300).IsRequired();
+        adjustment.HasOne<StockBatch>().WithMany().HasForeignKey(item => item.BatchId).OnDelete(DeleteBehavior.Restrict);
+        adjustment.HasOne<IdentityUser>().WithMany().HasForeignKey(item => item.EmployeeId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -1,0 +1,48 @@
+@model StockAdjustmentJournal
+@{
+    ViewData["Title"] = "Журнал корректировок";
+}
+<div class="shell inner-page staff-page">
+    <a class="back-link" href="/staff#batches">← К партиям</a>
+    <span class="eyebrow">Учёт партий</span>
+    <h1 class="page-title">Журнал корректировок</h1>
+    <section class="panel staff-panel">
+        @if (Model.Rows.Count == 0)
+        {
+            <p class="muted">Корректировок пока нет.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Время</th><th>Товар и серия</th><th>Остаток</th><th>Причина</th><th>Сотрудник</th></tr></thead>
+                    <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr>
+                            <td>@row.ChangedAtUtc.ToUniversalTime().ToString("dd.MM.yyyy HH:mm 'UTC'", CultureInfo.InvariantCulture)</td>
+                            <td>@row.ProductName<small>Серия @row.Series · № @row.BatchId</small></td>
+                            <td>@row.PreviousQuantity → @row.NewQuantity</td>
+                            <td>@row.Reason</td><td>@row.EmployeeName</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.PageCount > 1)
+            {
+                <nav class="staff-pagination" aria-label="Страницы журнала">
+                    @if (Model.Page > 1)
+                    {
+                        <a class="button secondary" href="/staff/stock-adjustments?page=@(Model.Page - 1)">Назад</a>
+                    }
+                    <span>Страница @Model.Page из @Model.PageCount</span>
+                    @if (Model.Page < Model.PageCount)
+                    {
+                        <a class="button secondary" href="/staff/stock-adjustments?page=@(Model.Page + 1)">Далее</a>
+                    }
+                </nav>
+            }
+        }
+    </section>
+</div>

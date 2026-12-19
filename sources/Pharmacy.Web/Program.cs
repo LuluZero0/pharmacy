@@ -76,6 +76,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<StockAdjustmentService>();
 var connection = builder.Configuration.GetConnectionString("Pharmacy");
 if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(connection))
 {

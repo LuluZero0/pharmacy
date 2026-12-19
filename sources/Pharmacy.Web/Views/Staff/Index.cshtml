@@ -65,6 +65,7 @@
         <a href="#batches">Партии</a>
         <a href="#products">Товары</a>
         <a href="/staff/dispenses">Журнал выдачи ↗</a>
+        <a href="/staff/stock-adjustments">Журнал корректировок ↗</a>
     </nav>
     <section class="panel staff-panel" id="reservations">
         <div class="panel-heading"><h2>Бронирования</h2><span>Найдено: @Model.Reservations.TotalCount</span></div>
@@ -182,7 +183,7 @@
         {
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Товар</th><th>Серия</th><th>Годен до</th><th>Состояние</th><th>Остаток</th><th>В бронях</th></tr></thead>
+                <thead><tr><th>Товар</th><th>Серия</th><th>Годен до</th><th>Состояние</th><th>Остаток</th><th>В бронях</th><th>Действие</th></tr></thead>
                 <tbody>
                 @foreach (var row in Model.Batches.Rows)
                 {
@@ -197,6 +198,7 @@
                         <td>@row.ProductName</td><td>@row.Batch.Series</td><td>@row.Batch.ExpiresOn.ToString("dd.MM.yyyy")</td>
                         <td><span class="status status-@row.ExpiryStatus.ToString().ToLowerInvariant()">@label</span></td>
                         <td>@row.Batch.Quantity</td><td>@row.Batch.Reserved</td>
+                        <td><a class="mini-action" href="/staff/batches/@row.Batch.Id/adjust">Изменить остаток</a></td>
                     </tr>
                 }
                 </tbody>

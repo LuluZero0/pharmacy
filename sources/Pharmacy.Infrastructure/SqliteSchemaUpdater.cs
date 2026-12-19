@@ -55,6 +55,27 @@ public static class SqliteSchemaUpdater
 
             command.CommandText = "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Reservations_TrackingCode\" ON \"Reservations\" (\"TrackingCode\")";
             await command.ExecuteNonQueryAsync(cancellationToken);
+
+            command.CommandText = """
+                CREATE TABLE IF NOT EXISTS "StockAdjustments" (
+                    "Id" INTEGER NOT NULL CONSTRAINT "PK_StockAdjustments" PRIMARY KEY AUTOINCREMENT,
+                    "BatchId" INTEGER NOT NULL,
+                    "PreviousQuantity" INTEGER NOT NULL,
+                    "NewQuantity" INTEGER NOT NULL,
+                    "Reason" TEXT NOT NULL,
+                    "EmployeeId" TEXT NOT NULL,
+                    "ChangedAtUtc" TEXT NOT NULL,
+                    CONSTRAINT "FK_StockAdjustments_Batches_BatchId" FOREIGN KEY ("BatchId")
+                    REFERENCES "Batches" ("Id") ON DELETE RESTRICT,
+                    CONSTRAINT "FK_StockAdjustments_AspNetUsers_EmployeeId" FOREIGN KEY ("EmployeeId")
+                    REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT
+                )
+                """;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            command.CommandText = "CREATE INDEX IF NOT EXISTS \"IX_StockAdjustments_BatchId\" ON \"StockAdjustments\" (\"BatchId\")";
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            command.CommandText = "CREATE INDEX IF NOT EXISTS \"IX_StockAdjustments_EmployeeId\" ON \"StockAdjustments\" (\"EmployeeId\")";
+            await command.ExecuteNonQueryAsync(cancellationToken);
         }
         finally
         {

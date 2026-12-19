@@ -45,6 +45,23 @@ public sealed class StockBatch
             ? BatchExpiryStatus.ExpiringSoon : BatchExpiryStatus.Current;
     }
 
+    /// <summary>Устанавливает фактический остаток, сохраняя удержанные упаковки.</summary>
+    public void AdjustQuantity(int quantity)
+    {
+        if (quantity < this.Reserved)
+        {
+            throw new InvalidOperationException("Остаток не может быть меньше количества упаковок в бронях.");
+        }
+
+        if (quantity == this.Quantity)
+        {
+            throw new InvalidOperationException("Укажите остаток, который отличается от текущего.");
+        }
+
+        this.Quantity = quantity;
+        this.Version++;
+    }
+
     /// <summary>Удерживает упаковки до отмены или выдачи брони.</summary>
     public void Reserve(int quantity, DateOnly today)
     {
