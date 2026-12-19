@@ -58,11 +58,12 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
 
     [HttpGet("")]
     public async Task<IActionResult> Index(string? search, ReservationStatus? status, int page,
-        BatchExpiryStatus? batchStatus, CancellationToken cancellationToken)
+        BatchExpiryStatus? batchStatus, StaffStockStatus? stockStatus, CancellationToken cancellationToken)
     {
         search = NormalizeSearch(search);
         status = NormalizeStatus(status);
         batchStatus = NormalizeBatchStatus(batchStatus);
+        stockStatus = NormalizeStockStatus(stockStatus);
         var query = this.db.Reservations.AsNoTracking();
         if (status.HasValue)
         {
@@ -99,7 +100,15 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
             batchStatus, batchRows.Length, batchRows.Count(item => item.ExpiryStatus == BatchExpiryStatus.Expired),
             batchRows.Count(item => item.ExpiryStatus == BatchExpiryStatus.ExpiringSoon));
         var products = await this.db.Products.AsNoTracking().OrderBy(item => item.Name).ToListAsync(cancellationToken);
-        return this.View(new StaffDashboard(reservationPage, batchOverview, products));
+        var available = batchRows.Where(item => item.Batch.ExpiresOn >= today)
+            .GroupBy(item => item.Batch.ProductId)
+            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Batch.Available));
+        var productRows = products.Select(product => new StaffProductRow(product, available.GetValueOrDefault(product.Id))).ToArray();
+        var productOverview = new StaffProductOverview(
+            productRows.Where(item => !stockStatus.HasValue || item.StockStatus == stockStatus.Value).ToArray(),
+            stockStatus, productRows.Length, productRows.Count(item => item.StockStatus == StaffStockStatus.OutOfStock),
+            productRows.Count(item => item.StockStatus == StaffStockStatus.Low));
+        return this.View(new StaffDashboard(reservationPage, batchOverview, productOverview));
     }
 
     [HttpGet("dispenses")]
@@ -117,7 +126,7 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
     [HttpPost("reservations/{id:int}/{operation}"), ValidateAntiForgeryToken]
     public async Task<IActionResult> Change(int id, string operation, [FromQuery] string? search,
         [FromQuery] ReservationStatus? status, [FromQuery] int page, [FromQuery] BatchExpiryStatus? batchStatus,
-        CancellationToken cancellationToken)
+        [FromQuery] StaffStockStatus? stockStatus, CancellationToken cancellationToken)
     {
         try
         {
@@ -155,15 +164,18 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
             search = NormalizeSearch(search),
             status = NormalizeStatus(status),
             page = Math.Max(page, 1),
-            batchStatus = NormalizeBatchStatus(batchStatus)
+            batchStatus = NormalizeBatchStatus(batchStatus),
+            stockStatus = NormalizeStockStatus(stockStatus)
         }, "reservations");
     }
 
     [HttpGet("batches/new")]
-    public async Task<IActionResult> NewBatch(CancellationToken cancellationToken)
+    public async Task<IActionResult> NewBatch(int? productId, CancellationToken cancellationToken)
     {
         await this.LoadProductsAsync(cancellationToken);
-        return this.View(new BatchForm { ExpiresOn = this.Today.AddMonths(6), Quantity = 10 });
+        var selectedId = productId is > 0 && await this.db.Products.AnyAsync(
+            item => item.Id == productId && item.IsActive, cancellationToken) ? productId.Value : 0;
+        return this.View(new BatchForm { ProductId = selectedId, ExpiresOn = this.Today.AddMonths(6), Quantity = 10 });
     }
 
     [HttpPost("batches/new"), ValidateAntiForgeryToken]
@@ -380,6 +392,9 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
         status.HasValue && Enum.IsDefined(status.Value) ? status : null;
 
     private static BatchExpiryStatus? NormalizeBatchStatus(BatchExpiryStatus? status) =>
+        status.HasValue && Enum.IsDefined(status.Value) ? status : null;
+
+    private static StaffStockStatus? NormalizeStockStatus(StaffStockStatus? status) =>
         status.HasValue && Enum.IsDefined(status.Value) ? status : null;
 
     private static long ToKopecks(decimal price)

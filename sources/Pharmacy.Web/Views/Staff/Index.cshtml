@@ -8,15 +8,25 @@
         search = Model.Reservations.Search,
         status = Model.Reservations.Status,
         page = Model.Reservations.Page,
-        batchStatus = Model.Batches.Status
+        batchStatus = Model.Batches.Status,
+        stockStatus = Model.Products.Status
     })!;
     string BatchUrl(BatchExpiryStatus? batchStatus) => Url.Action("Index", "Staff", new
     {
         search = Model.Reservations.Search,
         status = Model.Reservations.Status,
         page = Model.Reservations.Page,
-        batchStatus
+        batchStatus,
+        stockStatus = Model.Products.Status
     }) + "#batches";
+    string StockUrl(StaffStockStatus? stockStatus) => Url.Action("Index", "Staff", new
+    {
+        search = Model.Reservations.Search,
+        status = Model.Reservations.Status,
+        page = Model.Reservations.Page,
+        batchStatus = Model.Batches.Status,
+        stockStatus
+    }) + "#products";
     var batchFilters = new (BatchExpiryStatus? Status, string Label)[]
     {
         (null, "Все партии"),
@@ -24,6 +34,14 @@
         (BatchExpiryStatus.ExpiringSoon, "До 30 дней"),
         (BatchExpiryStatus.Current, "Более 30 дней"),
         (BatchExpiryStatus.Empty, "Без остатка")
+    };
+    var stockFilters = new (StaffStockStatus? Status, string Label)[]
+    {
+        (null, "Все товары"),
+        (StaffStockStatus.OutOfStock, "Нет в наличии"),
+        (StaffStockStatus.Low, "Малый остаток"),
+        (StaffStockStatus.Available, "Достаточно"),
+        (StaffStockStatus.Inactive, "Неактивные")
     };
 }
 <div class="shell inner-page staff-page">
@@ -52,6 +70,7 @@
         <div class="panel-heading"><h2>Бронирования</h2><span>Найдено: @Model.Reservations.TotalCount</span></div>
         <form class="staff-filters" method="get" action="/staff#reservations">
             <input type="hidden" name="batchStatus" value="@Model.Batches.Status" />
+            <input type="hidden" name="stockStatus" value="@Model.Products.Status" />
             <div>
                 <label for="reservation-search">Номер или товар</label>
                 <input id="reservation-search" name="search" value="@Model.Reservations.Search"
@@ -68,7 +87,7 @@
                 </select>
             </div>
             <button class="button" type="submit">Найти</button>
-            <a class="button secondary" href="@(Url.Action("Index", "Staff", new { batchStatus = Model.Batches.Status }) + "#reservations")">Сбросить</a>
+            <a class="button secondary" href="@(Url.Action("Index", "Staff", new { batchStatus = Model.Batches.Status, stockStatus = Model.Products.Status }) + "#reservations")">Сбросить</a>
         </form>
         @if (Model.Reservations.Rows.Count == 0)
         {
@@ -125,6 +144,7 @@
                         <a class="button secondary" asp-action="Index" asp-route-search="@Model.Reservations.Search"
                            asp-route-status="@Model.Reservations.Status" asp-route-page="@(Model.Reservations.Page - 1)"
                            asp-route-batchStatus="@Model.Batches.Status"
+                           asp-route-stockStatus="@Model.Products.Status"
                            asp-fragment="reservations">Назад</a>
                     }
                     <span>Страница @Model.Reservations.Page из @Model.Reservations.PageCount</span>
@@ -133,6 +153,7 @@
                         <a class="button secondary" asp-action="Index" asp-route-search="@Model.Reservations.Search"
                            asp-route-status="@Model.Reservations.Status" asp-route-page="@(Model.Reservations.Page + 1)"
                            asp-route-batchStatus="@Model.Batches.Status"
+                           asp-route-stockStatus="@Model.Products.Status"
                            asp-fragment="reservations">Далее</a>
                     }
                 </nav>
@@ -185,14 +206,46 @@
     </section>
     <section class="panel staff-panel" id="products">
         <div class="panel-heading"><h2>Товары</h2><a class="button" href="/staff/products/new">Добавить товар</a></div>
+        <div class="batch-summary">
+            <span class="status status-outofstock">Нет в наличии: @Model.Products.OutOfStockCount</span>
+            <span class="status status-low">Малый остаток: @Model.Products.LowCount</span>
+            <span class="muted">Всего товаров: @Model.Products.TotalCount</span>
+        </div>
+        <p class="muted stock-note">Доступно к бронированию. Малый остаток — от 1 до @StaffProductRow.LowStockThreshold упаковок.</p>
+        <nav class="batch-filters" aria-label="Фильтр остатков">
+            @foreach (var filter in stockFilters)
+            {
+                <a class="chip @(Model.Products.Status == filter.Status ? "active" : "")"
+                   aria-current="@(Model.Products.Status == filter.Status ? "true" : null)" href="@StockUrl(filter.Status)">@filter.Label</a>
+            }
+        </nav>
+        @if (Model.Products.Rows.Count == 0)
+        {
+            <p class="muted">Товары по выбранному условию не найдены.</p>
+        }
+        else
+        {
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Название</th><th>Категория</th><th>Цена</th><th>Действие</th></tr></thead>
+                <thead><tr><th>Название</th><th>Категория</th><th>Цена</th><th>Доступно</th><th>Действие</th></tr></thead>
                 <tbody>
-                @foreach (var product in Model.Products)
+                @foreach (var row in Model.Products.Rows)
                 {
-                    <tr><td>@product.Name</td><td>@product.Category</td><td>@((product.PriceKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td><td>
+                    var product = row.Product;
+                    var stockLabel = row.StockStatus switch
+                    {
+                        StaffStockStatus.OutOfStock => "Нет в наличии",
+                        StaffStockStatus.Low => "Малый остаток",
+                        StaffStockStatus.Available => "Достаточно",
+                        _ => "Неактивен"
+                    };
+                    <tr><td>@product.Name</td><td>@product.Category</td><td>@((product.PriceKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td>
+                    <td><strong>@row.Available</strong><small><span class="status status-@row.StockStatus.ToString().ToLowerInvariant()">@stockLabel</span></small></td><td>
                         <div class="row-actions">
+                            @if (product.IsActive)
+                            {
+                                <a class="mini-action" href="/staff/batches/new?productId=@product.Id">Добавить партию</a>
+                            }
                             <a class="mini-action" href="/staff/products/@product.Id/price">Изменить цену</a>
                             <a class="mini-action" href="/staff/products/@product.Id/photo">Изменить фото</a>
                         </div>
@@ -201,5 +254,6 @@
                 </tbody>
             </table>
         </div>
+        }
     </section>
 </div>

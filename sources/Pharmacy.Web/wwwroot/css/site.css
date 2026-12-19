@@ -203,6 +203,9 @@ h1, h2, h3, p { margin: 0; }
 .status-expired { background: #fbe4dc; color: #843928; }
 .status-expiringsoon { background: #fff1d3; color: #76520c; }
 .status-current { background: #dcefd9; color: #276343; }
+.status-outofstock { background: #fbe4dc; color: #843928; }
+.status-low { background: #fff1d3; color: #76520c; }
+.status-available { background: #dcefd9; color: #276343; }
 
 @media (max-width: 960px) {
     .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -267,6 +270,7 @@ h1, h2, h3, p { margin: 0; }
 .batch-summary, .batch-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .batch-summary { margin-bottom: 12px; font-size: 14px; }
 .batch-filters { margin-bottom: 16px; }
+.stock-note { margin-bottom: 12px; font-size: 14px; }
 .panel-heading { margin-bottom: 15px; }
 .panel-heading h2 { font-size: 26px; letter-spacing: -.04em; }
 .panel-heading > span, .muted, td small { color: var(--muted); }
