@@ -23,6 +23,7 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
     private readonly SignInManager<IdentityUser> signIn = signIn;
     private readonly TimeProvider clock = clock;
     private readonly ILogger<StaffController> logger = logger;
+    private const int ReservationsPerPage = 20;
 
     [AllowAnonymous, HttpGet("login")]
     public IActionResult Login()
@@ -56,16 +57,40 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(string? search, ReservationStatus? status, int page, CancellationToken cancellationToken)
     {
-        var requests = await (from reservation in this.db.Reservations.AsNoTracking()
+        search = NormalizeSearch(search);
+        status = NormalizeStatus(status);
+        var query = this.db.Reservations.AsNoTracking();
+        if (status.HasValue)
+        {
+            query = query.Where(item => item.Status == status.Value);
+        }
+
+        if (search is not null)
+        {
+            var productsForSearch = await this.db.Products.AsNoTracking()
+                .Select(item => new { item.Id, item.Name }).ToListAsync(cancellationToken);
+            var productIds = productsForSearch.Where(item => item.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.Id).ToArray();
+            var hasNumber = int.TryParse(search, out var number) && number > 0;
+            query = query.Where(item => productIds.Contains(item.ProductId) || (hasNumber && item.Id == number));
+        }
+
+        var total = await query.CountAsync(cancellationToken);
+        var pageCount = total == 0 ? 1 : (total - 1) / ReservationsPerPage + 1;
+        page = Math.Clamp(page, 1, pageCount);
+        var requests = await (from reservation in query
                               join product in this.db.Products.AsNoTracking() on reservation.ProductId equals product.Id
-                              select new StaffReservationRow(reservation, product.Name)).ToListAsync(cancellationToken);
+                              orderby reservation.Id descending
+                              select new StaffReservationRow(reservation, product.Name))
+            .Skip((page - 1) * ReservationsPerPage).Take(ReservationsPerPage).ToListAsync(cancellationToken);
+        var reservationPage = new StaffReservationPage(requests, search, status, page, pageCount, total);
         var batches = await (from batch in this.db.Batches.AsNoTracking()
                              join product in this.db.Products.AsNoTracking() on batch.ProductId equals product.Id
                              select new StaffBatchRow(batch, product.Name)).ToListAsync(cancellationToken);
         var products = await this.db.Products.AsNoTracking().OrderBy(item => item.Name).ToListAsync(cancellationToken);
-        return this.View(new StaffDashboard(requests.OrderByDescending(item => item.Reservation.Id).ToArray(),
+        return this.View(new StaffDashboard(reservationPage,
             batches.OrderBy(item => item.ProductName).ThenBy(item => item.Batch.ExpiresOn).ToArray(), products));
     }
 
@@ -82,7 +107,8 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
     }
 
     [HttpPost("reservations/{id:int}/{operation}"), ValidateAntiForgeryToken]
-    public async Task<IActionResult> Change(int id, string operation, CancellationToken cancellationToken)
+    public async Task<IActionResult> Change(int id, string operation, [FromQuery] string? search,
+        [FromQuery] ReservationStatus? status, [FromQuery] int page, CancellationToken cancellationToken)
     {
         try
         {
@@ -115,7 +141,12 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
             this.TempData["Error"] = "Данные изменились. Обновите страницу и повторите операцию.";
         }
 
-        return this.RedirectToAction(nameof(Index), new { anchor = "reservations" });
+        return this.RedirectToAction(nameof(Index), "Staff", new
+        {
+            search = NormalizeSearch(search),
+            status = NormalizeStatus(status),
+            page = Math.Max(page, 1)
+        }, "reservations");
     }
 
     [HttpGet("batches/new")]
@@ -328,6 +359,15 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
     }
 
     private DateOnly Today => DateOnly.FromDateTime(this.clock.GetUtcNow().UtcDateTime);
+
+    private static string? NormalizeSearch(string? search)
+    {
+        var value = search?.Trim();
+        return string.IsNullOrEmpty(value) ? null : value[..Math.Min(value.Length, 100)];
+    }
+
+    private static ReservationStatus? NormalizeStatus(ReservationStatus? status) =>
+        status.HasValue && Enum.IsDefined(status.Value) ? status : null;
 
     private static long ToKopecks(decimal price)
     {

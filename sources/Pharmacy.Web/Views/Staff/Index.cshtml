@@ -1,6 +1,14 @@
 @model StaffDashboard
 @{
     ViewData["Title"] = "Кабинет сотрудника";
+    string ChangeUrl(int id, string operation) => Url.Action("Change", "Staff", new
+    {
+        id,
+        operation,
+        search = Model.Reservations.Search,
+        status = Model.Reservations.Status,
+        page = Model.Reservations.Page
+    })!;
 }
 <div class="shell inner-page staff-page">
     <div class="staff-heading">
@@ -25,10 +33,29 @@
         <a href="/staff/dispenses">Журнал выдачи ↗</a>
     </nav>
     <section class="panel staff-panel" id="reservations">
-        <div class="panel-heading"><h2>Бронирования</h2><span>Записей: @Model.Reservations.Count</span></div>
-        @if (Model.Reservations.Count == 0)
+        <div class="panel-heading"><h2>Бронирования</h2><span>Найдено: @Model.Reservations.TotalCount</span></div>
+        <form class="staff-filters" method="get" action="/staff#reservations">
+            <div>
+                <label for="reservation-search">Номер или товар</label>
+                <input id="reservation-search" name="search" value="@Model.Reservations.Search"
+                       maxlength="100" placeholder="Например, 12 или термометр" />
+            </div>
+            <div>
+                <label for="reservation-status">Статус</label>
+                <select id="reservation-status" name="status">
+                    <option value="" selected="@(Model.Reservations.Status is null)">Все статусы</option>
+                    <option value="Pending" selected="@(Model.Reservations.Status == ReservationStatus.Pending)">Новая</option>
+                    <option value="Confirmed" selected="@(Model.Reservations.Status == ReservationStatus.Confirmed)">Подтверждена</option>
+                    <option value="Cancelled" selected="@(Model.Reservations.Status == ReservationStatus.Cancelled)">Отменена</option>
+                    <option value="Completed" selected="@(Model.Reservations.Status == ReservationStatus.Completed)">Выдана</option>
+                </select>
+            </div>
+            <button class="button" type="submit">Найти</button>
+            <a class="button secondary" href="/staff#reservations">Сбросить</a>
+        </form>
+        @if (Model.Reservations.Rows.Count == 0)
         {
-            <p class="muted">Броней пока нет. Создайте бронь в публичном каталоге.</p>
+            <p class="muted">Брони не найдены. Проверьте условия поиска или сбросьте фильтры.</p>
         }
         else
         {
@@ -36,7 +63,7 @@
                 <table>
                     <thead><tr><th>Бронь</th><th>Товар</th><th>Контакт</th><th>Сумма</th><th>Статус</th><th>Действия</th></tr></thead>
                     <tbody>
-                    @foreach (var row in Model.Reservations)
+                    @foreach (var row in Model.Reservations.Rows)
                     {
                         var r = row.Reservation;
                         var status = r.Status switch
@@ -47,7 +74,7 @@
                             _ => "Выдана"
                         };
                         <tr>
-                            <td>№ @r.Id</td>
+                            <td>№ @r.Id<small>@r.CreatedAtUtc.ToUniversalTime().ToString("dd.MM.yyyy HH:mm 'UTC'", CultureInfo.InvariantCulture)</small></td>
                             <td><strong>@row.ProductName</strong><small>Упаковок: @r.Quantity</small></td>
                             <td>@r.CustomerName<small>@r.Phone</small></td>
                             <td>@((r.TotalKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td>
@@ -56,15 +83,15 @@
                                 <div class="row-actions">
                                     @if (r.Status == ReservationStatus.Pending)
                                     {
-                                        <form method="post" action="/staff/reservations/@r.Id/confirm">@Html.AntiForgeryToken()<button class="mini-action" type="submit">Подтвердить</button></form>
+                                        <form method="post" action="@ChangeUrl(r.Id, "confirm")">@Html.AntiForgeryToken()<button class="mini-action" type="submit">Подтвердить</button></form>
                                     }
                                     @if (r.Status == ReservationStatus.Confirmed)
                                     {
-                                        <form method="post" action="/staff/reservations/@r.Id/complete">@Html.AntiForgeryToken()<button class="mini-action" type="submit">Выдать</button></form>
+                                        <form method="post" action="@ChangeUrl(r.Id, "complete")">@Html.AntiForgeryToken()<button class="mini-action" type="submit">Выдать</button></form>
                                     }
                                     @if (r.Status is ReservationStatus.Pending or ReservationStatus.Confirmed)
                                     {
-                                        <form method="post" action="/staff/reservations/@r.Id/cancel">@Html.AntiForgeryToken()<button class="mini-action quiet" type="submit">Отменить</button></form>
+                                        <form method="post" action="@ChangeUrl(r.Id, "cancel")">@Html.AntiForgeryToken()<button class="mini-action quiet" type="submit">Отменить</button></form>
                                     }
                                 </div>
                             </td>
@@ -73,6 +100,24 @@
                     </tbody>
                 </table>
             </div>
+            @if (Model.Reservations.PageCount > 1)
+            {
+                <nav class="staff-pagination" aria-label="Страницы бронирований">
+                    @if (Model.Reservations.Page > 1)
+                    {
+                        <a class="button secondary" asp-action="Index" asp-route-search="@Model.Reservations.Search"
+                           asp-route-status="@Model.Reservations.Status" asp-route-page="@(Model.Reservations.Page - 1)"
+                           asp-fragment="reservations">Назад</a>
+                    }
+                    <span>Страница @Model.Reservations.Page из @Model.Reservations.PageCount</span>
+                    @if (Model.Reservations.Page < Model.Reservations.PageCount)
+                    {
+                        <a class="button secondary" asp-action="Index" asp-route-search="@Model.Reservations.Search"
+                           asp-route-status="@Model.Reservations.Status" asp-route-page="@(Model.Reservations.Page + 1)"
+                           asp-fragment="reservations">Далее</a>
+                    }
+                </nav>
+            }
         }
     </section>
     <section class="panel staff-panel" id="batches">

@@ -255,6 +255,12 @@ h1, h2, h3, p { margin: 0; }
 .staff-nav a, .mini-action { display: inline-flex; align-items: center; border: 1px solid #cbdccc; border-radius: 9px; padding: 7px 11px; background: #f5faf2; color: var(--green-dark); font-size: 13px; font-weight: 650; }
 .staff-nav a:hover, .mini-action:hover { background: #deedda; }
 .staff-panel { margin-top: 18px; scroll-margin-top: 15px; }
+.staff-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 18px; }
+.staff-filters > div { display: grid; gap: 4px; }
+.staff-filters > div:first-child { flex: 1 1 220px; }
+.staff-filters label { font-size: 13px; font-weight: 650; color: var(--muted); }
+.staff-filters input, .staff-filters select { min-height: 46px; padding: 8px 12px; border: 1px solid #cddbd0; border-radius: 10px; color: var(--ink); background: #fff; }
+.staff-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; color: var(--muted); font-size: 14px; }
 .panel-heading { margin-bottom: 15px; }
 .panel-heading h2 { font-size: 26px; letter-spacing: -.04em; }
 .panel-heading > span, .muted, td small { color: var(--muted); }
