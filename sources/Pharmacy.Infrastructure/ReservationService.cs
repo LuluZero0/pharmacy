@@ -15,6 +15,14 @@ public sealed class ReservationService(PharmacyDbContext db, TimeProvider clock)
     public async Task<int> CreateAsync(int productId, int quantity, string name, string phone,
         CancellationToken cancellationToken = default)
     {
+        var receipt = await this.CreateWithReceiptAsync(productId, quantity, name, phone, cancellationToken);
+        return receipt.Number;
+    }
+
+    /// <summary>Создаёт бронь и возвращает данные для получения её статуса.</summary>
+    public async Task<ReservationReceipt> CreateWithReceiptAsync(int productId, int quantity, string name, string phone,
+        CancellationToken cancellationToken = default)
+    {
         if (quantity is < 1 or > 20)
         {
             throw new InvalidOperationException("Можно забронировать от 1 до 20 упаковок.");
@@ -53,7 +61,7 @@ public sealed class ReservationService(PharmacyDbContext db, TimeProvider clock)
 
         await this.db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return reservation.Id;
+        return new ReservationReceipt(reservation.Id, reservation.TrackingCode!);
     }
 
     /// <summary>Подтверждает бронь, если выделенные партии ещё годны.</summary>

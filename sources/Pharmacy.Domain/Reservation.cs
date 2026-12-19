@@ -19,6 +19,7 @@ public sealed class Reservation
         this.UnitPriceKopecks = unitPriceKopecks;
         this.CustomerName = customerName.Trim();
         this.Phone = phone.Trim();
+        this.TrackingCode = ReservationTrackingCode.Create();
         this.CreatedAtUtc = createdAtUtc.ToUniversalTime();
         this.Status = ReservationStatus.Pending;
     }
@@ -29,6 +30,7 @@ public sealed class Reservation
     public long UnitPriceKopecks { get; private set; }
     public string CustomerName { get; private set; } = string.Empty;
     public string Phone { get; private set; } = string.Empty;
+    public string? TrackingCode { get; private set; }
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public ReservationStatus Status { get; private set; }
     public long Version { get; private set; }

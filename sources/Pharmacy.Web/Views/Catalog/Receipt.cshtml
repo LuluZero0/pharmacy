@@ -1,13 +1,33 @@
-@model int
+@model ReceiptViewModel
 @{
-    ViewData["Title"] = "Бронь создана";
+    ViewData["Title"] = "Номер брони";
 }
 <div class="shell inner-page">
     <div class="receipt">
-        <span class="receipt-mark">✓</span>
-        <span class="eyebrow">Бронирование</span>
-        <h1>Бронь создана</h1>
-        <p>Номер брони <strong>№ @Model</strong>. Сотрудник проверит заявку и подтвердит её перед выдачей.</p>
-        <a class="button" href="/#catalog">Вернуться в каталог <span aria-hidden="true">→</span></a>
+        @if (Model.TrackingCode is not null)
+        {
+            <span class="receipt-mark" aria-hidden="true">✓</span>
+            <span class="eyebrow">Бронирование</span>
+            <h1>Бронь создана</h1>
+            <p>Номер брони <strong>№ @Model.Number</strong>. Сотрудник проверит заявку и подтвердит её перед выдачей.</p>
+            <div class="tracking-code-box">
+                <strong>Код для просмотра статуса</strong>
+                <code class="tracking-code" data-tracking-code>@ReservationTrackingCode.Format(Model.TrackingCode)</code>
+                <button class="button secondary" type="button" data-copy-code hidden>Скопировать код</button>
+                <span class="copy-feedback" role="status" data-copy-feedback></span>
+                <p>Сохраните код. Он понадобится для просмотра статуса брони. Не передавайте его посторонним.</p>
+            </div>
+        }
+        else
+        {
+            <span class="eyebrow">Бронирование</span>
+            <h1>Номер брони</h1>
+            <p>№ @Model.Number</p>
+            <p>Для просмотра статуса используйте код, полученный при создании брони.</p>
+        }
+        <div class="receipt-actions">
+            <a class="button" href="/reservation-status">Посмотреть статус</a>
+            <a class="button secondary" href="/#catalog">В каталог</a>
+        </div>
     </div>
 </div>

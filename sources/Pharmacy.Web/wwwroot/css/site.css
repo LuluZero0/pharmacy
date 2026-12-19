@@ -189,6 +189,17 @@ h1, h2, h3, p { margin: 0; }
 .receipt { max-width: 560px; margin: 30px auto; }
 .receipt-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #dcedd7; color: var(--green); font-size: 22px; margin-bottom: 15px; }
 .receipt p, .empty-state p { color: var(--muted); margin: 12px 0 20px; }
+.tracking-code-box, .tracking-result { margin: 18px 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #f5faf2; }
+.tracking-code { display: block; margin: 10px 0; overflow-wrap: anywhere; user-select: all; font-size: 15px; color: var(--green-dark); }
+.tracking-code-box p, .receipt .tracking-hint { margin: 10px 0 0; font-size: 14px; }
+.copy-feedback { display: block; color: var(--muted); font-size: 13px; }
+.receipt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.tracking-result h2 { margin-top: 10px; font-size: 24px; }
+.tracking-result dl { margin: 10px 0 0; }
+.tracking-result dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+.tracking-result dt { color: var(--muted); }
+.tracking-result dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.status-cancelled { background: #fbe4dc; color: #843928; }
 
 @media (max-width: 960px) {
     .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

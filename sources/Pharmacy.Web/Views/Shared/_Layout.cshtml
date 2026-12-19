@@ -19,6 +19,7 @@
             <nav class="main-nav" aria-label="Основная навигация">
                 <a href="/#catalog">Каталог</a>
                 <a href="/favorites" aria-current="@(Context.Request.Path.StartsWithSegments("/favorites") ? "page" : null)">Избранное <span class="favorite-count" data-favorite-count hidden></span></a>
+                <a href="/reservation-status" aria-current="@(Context.Request.Path.StartsWithSegments("/reservation-status") ? "page" : null)">Статус брони</a>
                 <a href="/#how-it-works">Как забронировать</a>
             </nav>
             <a class="header-action" href="/staff">

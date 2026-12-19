@@ -42,6 +42,8 @@ public sealed class PharmacyDbContext(DbContextOptions<PharmacyDbContext> option
         var reservation = builder.Entity<Reservation>();
         reservation.Property(item => item.CustomerName).HasMaxLength(120).IsRequired();
         reservation.Property(item => item.Phone).HasMaxLength(32).IsRequired();
+        reservation.Property(item => item.TrackingCode).HasMaxLength(32);
+        reservation.HasIndex(item => item.TrackingCode).IsUnique();
         reservation.Property(item => item.Status).HasConversion<string>().HasMaxLength(20);
         reservation.Property(item => item.Version).IsConcurrencyToken();
         reservation.Ignore(item => item.TotalKopecks);

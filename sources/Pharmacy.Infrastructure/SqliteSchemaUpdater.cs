@@ -36,6 +36,25 @@ public static class SqliteSchemaUpdater
                 )
                 """;
             await command.ExecuteNonQueryAsync(cancellationToken);
+
+            command.CommandText = "PRAGMA table_info(\"Reservations\")";
+            var hasTrackingCode = false;
+            await using (var reader = await command.ExecuteReaderAsync(cancellationToken))
+            {
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                    hasTrackingCode |= string.Equals(reader.GetString(1), "TrackingCode", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+
+            if (!hasTrackingCode)
+            {
+                command.CommandText = "ALTER TABLE \"Reservations\" ADD COLUMN \"TrackingCode\" TEXT NULL";
+                await command.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            command.CommandText = "CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Reservations_TrackingCode\" ON \"Reservations\" (\"TrackingCode\")";
+            await command.ExecuteNonQueryAsync(cancellationToken);
         }
         finally
         {

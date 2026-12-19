@@ -75,8 +75,10 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         {
             try
             {
-                var number = await this.reservations.CreateAsync(id, form.Quantity, form.Name, form.Phone, cancellationToken);
-                return this.RedirectToAction(nameof(Receipt), new { number });
+                var receipt = await this.reservations.CreateWithReceiptAsync(id, form.Quantity, form.Name, form.Phone, cancellationToken);
+                this.TempData["ReceiptNumber"] = receipt.Number;
+                this.TempData["ReceiptCode"] = receipt.TrackingCode;
+                return this.RedirectToAction(nameof(Receipt), new { number = receipt.Number });
             }
             catch (InvalidOperationException exception)
             {
@@ -94,6 +96,7 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
     }
 
     [HttpGet("/receipt/{number:int}")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Receipt(int number)
     {
         if (number <= 0)
@@ -101,7 +104,9 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
             return this.NotFound();
         }
 
-        return this.View(number);
+        var savedNumber = this.TempData["ReceiptNumber"] as int?;
+        var code = this.TempData["ReceiptCode"] as string;
+        return this.View(new ReceiptViewModel(number, savedNumber == number ? code : null));
     }
 
     private async Task<List<CatalogItem>> LoadItemsAsync(CancellationToken cancellationToken, bool includeUnavailable = false)

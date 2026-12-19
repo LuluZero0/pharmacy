@@ -2,6 +2,20 @@ document.querySelectorAll("[data-auto-submit]").forEach((select) => {
     select.addEventListener("change", () => select.form?.requestSubmit());
 });
 
+const copyCodeButton = document.querySelector("[data-copy-code]");
+if (copyCodeButton && navigator.clipboard) {
+    copyCodeButton.hidden = false;
+    copyCodeButton.addEventListener("click", async () => {
+        const feedback = document.querySelector("[data-copy-feedback]");
+        try {
+            await navigator.clipboard.writeText(document.querySelector("[data-tracking-code]").textContent.trim());
+            feedback.textContent = "Код скопирован.";
+        } catch {
+            feedback.textContent = "Выделите код и скопируйте его вручную.";
+        }
+    });
+}
+
 const favoriteKey = "pharmacy.favorites";
 const favoriteButtons = [...document.querySelectorAll("[data-favorite-id]")];
 const favoritesPage = document.querySelector('[data-favorites-page="true"]');
