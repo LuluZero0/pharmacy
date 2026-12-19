@@ -18,6 +18,7 @@
             </a>
             <nav class="main-nav" aria-label="Основная навигация">
                 <a href="/#catalog">Каталог</a>
+                <a href="/favorites" aria-current="@(Context.Request.Path.StartsWithSegments("/favorites") ? "page" : null)">Избранное <span class="favorite-count" data-favorite-count hidden></span></a>
                 <a href="/#how-it-works">Как забронировать</a>
             </nav>
             <a class="header-action" href="/staff">
@@ -25,7 +26,11 @@
             </a>
         </div>
     </header>
-    <main id="main">@RenderBody()</main>
+    <main id="main">
+        <div class="shell notice error" role="alert" data-favorite-error hidden>Не удалось сохранить избранное. Проверьте настройки хранилища браузера.</div>
+        @RenderBody()
+    </main>
+    <div class="sr-only" role="status" aria-live="polite" data-favorite-status></div>
     <footer class="site-footer">
         <div class="shell footer-inner">
             <span class="footer-brand">Аптека Лист</span>

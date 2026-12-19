@@ -13,10 +13,16 @@
             <p class="detail-form">@product.Form</p>
             <p>@product.Description</p>
             <div class="detail-price">@((product.PriceKopecks / 100m).ToString(product.PriceKopecks % 100 == 0 ? "N0" : "N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</div>
-            <span class="stock-badge static"><span></span> Доступно упаковок: @Model.Item.Available</span>
+            <span class="stock-badge static @(Model.Item.Available == 0 ? "out-of-stock" : "")"><span></span> @(Model.Item.Available > 0 ? $"Доступно упаковок: {Model.Item.Available}" : "Нет в наличии")</span>
+            <button class="favorite-button favorite-detail" type="button" data-favorite-id="@product.Id" aria-label="Избранное: @product.Name" aria-pressed="false" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.1 12.8a5.4 5.4 0 0 1 7.9-7.3 5.4 5.4 0 0 1 7.9 7.3Z" /></svg>
+                <span data-favorite-label>В избранное</span>
+            </button>
+            <div asp-validation-summary="All" class="validation"></div>
+            @if (Model.Item.Available > 0)
+            {
             <form class="reservation-form" method="post" action="/products/@product.Id/reserve">
                 @Html.AntiForgeryToken()
-                <div asp-validation-summary="All" class="validation"></div>
                 <label for="customer-name">Ваше имя</label>
                 <input id="customer-name" name="Name" value="@Model.Form.Name" autocomplete="name" required maxlength="120" />
                 <label for="customer-phone">Телефон</label>
@@ -26,6 +32,7 @@
                 <label class="check-label"><input type="checkbox" name="Consent" value="true" required checked="@Model.Form.Consent" /> <span>Согласен на использование контактов для обработки этой брони.</span></label>
                 <button class="button" type="submit">Забронировать <span aria-hidden="true">→</span></button>
             </form>
+            }
         </div>
     </div>
 </div>

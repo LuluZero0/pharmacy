@@ -18,9 +18,11 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
     private readonly ILogger<CatalogController> logger = logger;
 
     [HttpGet("/")]
+    [HttpGet("/favorites")]
     public async Task<IActionResult> Index(string? q, string? category, string? sort, CancellationToken cancellationToken)
     {
-        var items = await this.LoadItemsAsync(cancellationToken);
+        var favoritesOnly = this.Request.Path.StartsWithSegments("/favorites");
+        var items = await this.LoadItemsAsync(cancellationToken, favoritesOnly);
         var categories = items.Select(item => item.Product.Category).Distinct().Order().ToArray();
         var total = items.Count;
         if (!string.IsNullOrWhiteSpace(q))
@@ -38,15 +40,16 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         {
             "price-asc" => items.OrderBy(item => item.Product.PriceKopecks).ToList(),
             "price-desc" => items.OrderByDescending(item => item.Product.PriceKopecks).ToList(),
+            "name" => items.OrderBy(item => item.Product.Name).ToList(),
             _ => items.OrderBy(item => item.Product.Id).ToList()
         };
-        return this.View(new CatalogViewModel(items, categories, q, category, sort, total));
+        return this.View(new CatalogViewModel(items, categories, q, category, sort, total, favoritesOnly));
     }
 
     [HttpGet("/products/{id:int}")]
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
     {
-        var item = (await this.LoadItemsAsync(cancellationToken)).SingleOrDefault(entry => entry.Product.Id == id);
+        var item = (await this.LoadItemsAsync(cancellationToken, true)).SingleOrDefault(entry => entry.Product.Id == id);
         return item is null ? this.NotFound() : this.View(new ProductViewModel(item, new ReservationForm()));
     }
 
@@ -86,7 +89,7 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
             }
         }
 
-        var item = (await this.LoadItemsAsync(cancellationToken)).SingleOrDefault(entry => entry.Product.Id == id);
+        var item = (await this.LoadItemsAsync(cancellationToken, true)).SingleOrDefault(entry => entry.Product.Id == id);
         return item is null ? this.NotFound() : this.View("Details", new ProductViewModel(item, form));
     }
 
@@ -101,7 +104,7 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         return this.View(number);
     }
 
-    private async Task<List<CatalogItem>> LoadItemsAsync(CancellationToken cancellationToken)
+    private async Task<List<CatalogItem>> LoadItemsAsync(CancellationToken cancellationToken, bool includeUnavailable = false)
     {
         var today = DateOnly.FromDateTime(this.clock.GetUtcNow().UtcDateTime);
         var products = await this.db.Products.AsNoTracking().Where(item => item.IsActive).ToListAsync(cancellationToken);
@@ -110,6 +113,6 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         var available = batches.GroupBy(item => item.ProductId)
             .ToDictionary(group => group.Key, group => group.Sum(item => item.Available));
         return products.Select(product => new CatalogItem(product, available.GetValueOrDefault(product.Id)))
-            .Where(item => item.Available > 0).ToList();
+            .Where(item => includeUnavailable || item.Available > 0).ToList();
     }
 }
