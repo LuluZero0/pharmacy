@@ -2,8 +2,17 @@
 @{
     ViewData["Title"] = Model.FavoritesOnly ? "Избранное" : "Каталог";
     var catalogPath = Model.FavoritesOnly ? "/favorites" : "/";
-    string CategoryUrl(string? category) => $"{catalogPath}?q={Uri.EscapeDataString(Model.Query ?? "")}"
-        + $"&category={Uri.EscapeDataString(category ?? "")}&sort={Uri.EscapeDataString(Model.Sort ?? "")}#catalog";
+    string CatalogUrl(string? category, bool clearRanges = false)
+    {
+        var filters = clearRanges ? new CatalogFilters() : Model.Filters;
+        return $"{catalogPath}?q={Uri.EscapeDataString(Model.Query ?? "")}"
+            + $"&category={Uri.EscapeDataString(category ?? "")}&sort={Uri.EscapeDataString(Model.Sort ?? "")}"
+            + $"&minPrice={filters.MinPrice?.ToString(CultureInfo.InvariantCulture)}"
+            + $"&maxPrice={filters.MaxPrice?.ToString(CultureInfo.InvariantCulture)}"
+            + $"&minAvailable={filters.MinAvailable?.ToString(CultureInfo.InvariantCulture)}#catalog";
+    }
+    string? FieldValue(string key, string? fallback) =>
+        ViewData.ModelState.TryGetValue(key, out var entry) ? entry.AttemptedValue : fallback;
 }
 <div class="shell" data-catalog-page data-favorites-page="@(Model.FavoritesOnly ? "true" : "false")">
     @if (!Model.FavoritesOnly)
@@ -16,6 +25,7 @@
             <form class="hero-search" method="get" action="/#catalog">
                 <input type="hidden" name="category" value="@Model.Category" />
                 <input type="hidden" name="sort" value="@Model.Sort" />
+                @await Html.PartialAsync("_CatalogFilterValues", Model.Filters)
                 <label class="sr-only" for="search">Поиск по названию</label>
                 <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
                 <input id="search" name="q" value="@Model.Query" placeholder="Название товара или форма" maxlength="100" />
@@ -35,6 +45,7 @@
             <form class="hero-search" method="get" action="/favorites#catalog">
                 <input type="hidden" name="category" value="@Model.Category" />
                 <input type="hidden" name="sort" value="@Model.Sort" />
+                @await Html.PartialAsync("_CatalogFilterValues", Model.Filters)
                 <label class="sr-only" for="favorite-search">Поиск по названию</label>
                 <input id="favorite-search" name="q" value="@Model.Query" placeholder="Название товара или форма" maxlength="100" />
                 <button type="submit">Найти <span aria-hidden="true">→</span></button>
@@ -50,15 +61,16 @@
         </div>
         <div class="filters">
             <nav class="category-list" aria-label="Категории товаров">
-                <a class="chip @(string.IsNullOrEmpty(Model.Category) ? "active" : "")" href="@CategoryUrl(null)">Все товары</a>
+                <a class="chip @(string.IsNullOrEmpty(Model.Category) ? "active" : "")" href="@CatalogUrl(null)">Все товары</a>
                 @foreach (var category in Model.Categories)
                 {
-                    <a class="chip @(Model.Category == category ? "active" : "")" href="@CategoryUrl(category)">@category</a>
+                    <a class="chip @(Model.Category == category ? "active" : "")" href="@CatalogUrl(category)">@category</a>
                 }
             </nav>
             <form method="get" action="@catalogPath#catalog" class="sort-form">
                 <input type="hidden" name="q" value="@Model.Query" />
                 <input type="hidden" name="category" value="@Model.Category" />
+                @await Html.PartialAsync("_CatalogFilterValues", Model.Filters)
                 <label class="sr-only" for="sort">Сортировка</label>
                 <select id="sort" name="sort" data-auto-submit>
                     <option value="" selected="@(string.IsNullOrEmpty(Model.Sort))">По умолчанию</option>
@@ -69,6 +81,32 @@
                 <noscript><button type="submit">Применить</button></noscript>
             </form>
         </div>
+        <details class="catalog-filters" open="@(!ViewData.ModelState.IsValid || Model.Filters.MinPrice.HasValue || Model.Filters.MaxPrice.HasValue || Model.Filters.MinAvailable.HasValue)">
+            <summary>Цена и наличие</summary>
+            <form class="catalog-range-form" method="get" action="@catalogPath#catalog">
+                <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="category" value="@Model.Category" />
+                <input type="hidden" name="sort" value="@Model.Sort" />
+                <div asp-validation-summary="All" class="validation"></div>
+                <div>
+                    <label for="min-price">Цена от, ₽</label>
+                    <input id="min-price" name="minPrice" type="number" min="0" max="1000000" step="0.01"
+                           value="@FieldValue("MinPrice", Model.Filters.MinPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Без границы" />
+                </div>
+                <div>
+                    <label for="max-price">Цена до, ₽</label>
+                    <input id="max-price" name="maxPrice" type="number" min="0" max="1000000" step="0.01"
+                           value="@FieldValue("MaxPrice", Model.Filters.MaxPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Без границы" />
+                </div>
+                <div>
+                    <label for="min-available">Упаковок от</label>
+                    <input id="min-available" name="minAvailable" type="number" min="1" max="1000000" step="1"
+                           value="@FieldValue("MinAvailable", Model.Filters.MinAvailable?.ToString(CultureInfo.InvariantCulture))" placeholder="Любое число" />
+                </div>
+                <button class="button" type="submit">Применить</button>
+                <a class="button secondary" href="@CatalogUrl(Model.Category, true)">Сбросить</a>
+            </form>
+        </details>
         @if (Model.FavoritesOnly)
         {
             <div class="empty-state" data-favorites-empty hidden>
@@ -102,6 +140,7 @@
                             <span class="product-category">@item.Product.Category</span>
                             <h3><a href="/products/@item.Product.Id">@item.Product.Name</a></h3>
                             <p>@item.Product.Form</p>
+                            <p class="card-availability">Доступно упаковок: @item.Available</p>
                             <div class="card-bottom">
                                 <strong>@((item.Product.PriceKopecks / 100m).ToString(item.Product.PriceKopecks % 100 == 0 ? "N0" : "N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</strong>
                                 <a class="card-action" href="/products/@item.Product.Id" aria-label="Открыть @item.Product.Name">↗</a>

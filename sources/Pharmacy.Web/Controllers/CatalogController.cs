@@ -19,8 +19,14 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
 
     [HttpGet("/")]
     [HttpGet("/favorites")]
-    public async Task<IActionResult> Index(string? q, string? category, string? sort, CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(string? q, string? category, string? sort,
+        [FromQuery] CatalogFilters filters, CancellationToken cancellationToken)
     {
+        if (!this.ModelState.IsValid)
+        {
+            filters = new CatalogFilters();
+        }
+
         var favoritesOnly = this.Request.Path.StartsWithSegments("/favorites");
         var items = await this.LoadItemsAsync(cancellationToken, favoritesOnly);
         var categories = items.Select(item => item.Product.Category).Distinct().Order().ToArray();
@@ -36,6 +42,21 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
             items = items.Where(item => item.Product.Category == category).ToList();
         }
 
+        if (filters.MinPrice.HasValue)
+        {
+            items = items.Where(item => item.Product.PriceKopecks >= filters.MinPrice.Value * 100).ToList();
+        }
+
+        if (filters.MaxPrice.HasValue)
+        {
+            items = items.Where(item => item.Product.PriceKopecks <= filters.MaxPrice.Value * 100).ToList();
+        }
+
+        if (filters.MinAvailable.HasValue)
+        {
+            items = items.Where(item => item.Available >= filters.MinAvailable.Value).ToList();
+        }
+
         items = sort switch
         {
             "price-asc" => items.OrderBy(item => item.Product.PriceKopecks).ToList(),
@@ -43,7 +64,7 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
             "name" => items.OrderBy(item => item.Product.Name).ToList(),
             _ => items.OrderBy(item => item.Product.Id).ToList()
         };
-        return this.View(new CatalogViewModel(items, categories, q, category, sort, total, favoritesOnly));
+        return this.View(new CatalogViewModel(items, categories, q, category, sort, total, favoritesOnly, filters));
     }
 
     [HttpGet("/products/{id:int}")]
@@ -116,7 +137,7 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         var batches = await this.db.Batches.AsNoTracking().Where(item => item.ExpiresOn >= today)
             .ToListAsync(cancellationToken);
         var available = batches.GroupBy(item => item.ProductId)
-            .ToDictionary(group => group.Key, group => group.Sum(item => item.Available));
+            .ToDictionary(group => group.Key, group => group.Sum(item => (long)item.Available));
         return products.Select(product => new CatalogItem(product, available.GetValueOrDefault(product.Id)))
             .Where(item => includeUnavailable || item.Available > 0).ToList();
     }
