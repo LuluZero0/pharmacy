@@ -1,0 +1,23 @@
+@model Product
+@using Pharmacy.Web.Services
+@{
+    var photo = ProductPhotos.Resolve(Model);
+}
+@if (Model.PhotoKey == ProductPhotos.Uploaded)
+{
+    <div class="product-photo">
+        <img src="/products/@(Model.Id)/photo" alt="Фотография товара @Model.Name"
+             loading="lazy" decoding="async" />
+    </div>
+}
+else if (photo is not null)
+{
+    <div class="product-photo">
+        <img src="/images/photos/@(photo).webp" alt="Фото для примера — @ProductPhotos.Options[photo]"
+             loading="lazy" decoding="async" />
+    </div>
+}
+else
+{
+    @await Html.PartialAsync("_ProductArt", Model.Category)
+}
