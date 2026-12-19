@@ -3,6 +3,8 @@ namespace Pharmacy.Domain;
 /// <summary>Партия товара с учётом удержанных упаковок.</summary>
 public sealed class StockBatch
 {
+    public const int ExpiryWarningDays = 30;
+
     private StockBatch() { }
 
     /// <summary>Создаёт партию с начальным остатком в упаковках.</summary>
@@ -25,6 +27,23 @@ public sealed class StockBatch
     public int Reserved { get; private set; }
     public long Version { get; private set; }
     public int Available => this.Quantity - this.Reserved;
+
+    /// <summary>Определяет состояние партии на указанную дату.</summary>
+    public BatchExpiryStatus GetExpiryStatus(DateOnly today)
+    {
+        if (this.Quantity == 0)
+        {
+            return BatchExpiryStatus.Empty;
+        }
+
+        if (this.ExpiresOn < today)
+        {
+            return BatchExpiryStatus.Expired;
+        }
+
+        return this.ExpiresOn.DayNumber - today.DayNumber <= ExpiryWarningDays
+            ? BatchExpiryStatus.ExpiringSoon : BatchExpiryStatus.Current;
+    }
 
     /// <summary>Удерживает упаковки до отмены или выдачи брони.</summary>
     public void Reserve(int quantity, DateOnly today)

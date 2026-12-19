@@ -200,6 +200,9 @@ h1, h2, h3, p { margin: 0; }
 .tracking-result dt { color: var(--muted); }
 .tracking-result dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .status-cancelled { background: #fbe4dc; color: #843928; }
+.status-expired { background: #fbe4dc; color: #843928; }
+.status-expiringsoon { background: #fff1d3; color: #76520c; }
+.status-current { background: #dcefd9; color: #276343; }
 
 @media (max-width: 960px) {
     .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -261,6 +264,9 @@ h1, h2, h3, p { margin: 0; }
 .staff-filters label { font-size: 13px; font-weight: 650; color: var(--muted); }
 .staff-filters input, .staff-filters select { min-height: 46px; padding: 8px 12px; border: 1px solid #cddbd0; border-radius: 10px; color: var(--ink); background: #fff; }
 .staff-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; color: var(--muted); font-size: 14px; }
+.batch-summary, .batch-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.batch-summary { margin-bottom: 12px; font-size: 14px; }
+.batch-filters { margin-bottom: 16px; }
 .panel-heading { margin-bottom: 15px; }
 .panel-heading h2 { font-size: 26px; letter-spacing: -.04em; }
 .panel-heading > span, .muted, td small { color: var(--muted); }

@@ -7,8 +7,24 @@
         operation,
         search = Model.Reservations.Search,
         status = Model.Reservations.Status,
-        page = Model.Reservations.Page
+        page = Model.Reservations.Page,
+        batchStatus = Model.Batches.Status
     })!;
+    string BatchUrl(BatchExpiryStatus? batchStatus) => Url.Action("Index", "Staff", new
+    {
+        search = Model.Reservations.Search,
+        status = Model.Reservations.Status,
+        page = Model.Reservations.Page,
+        batchStatus
+    }) + "#batches";
+    var batchFilters = new (BatchExpiryStatus? Status, string Label)[]
+    {
+        (null, "Все партии"),
+        (BatchExpiryStatus.Expired, "Срок истёк"),
+        (BatchExpiryStatus.ExpiringSoon, "До 30 дней"),
+        (BatchExpiryStatus.Current, "Более 30 дней"),
+        (BatchExpiryStatus.Empty, "Без остатка")
+    };
 }
 <div class="shell inner-page staff-page">
     <div class="staff-heading">
@@ -35,6 +51,7 @@
     <section class="panel staff-panel" id="reservations">
         <div class="panel-heading"><h2>Бронирования</h2><span>Найдено: @Model.Reservations.TotalCount</span></div>
         <form class="staff-filters" method="get" action="/staff#reservations">
+            <input type="hidden" name="batchStatus" value="@Model.Batches.Status" />
             <div>
                 <label for="reservation-search">Номер или товар</label>
                 <input id="reservation-search" name="search" value="@Model.Reservations.Search"
@@ -51,7 +68,7 @@
                 </select>
             </div>
             <button class="button" type="submit">Найти</button>
-            <a class="button secondary" href="/staff#reservations">Сбросить</a>
+            <a class="button secondary" href="@(Url.Action("Index", "Staff", new { batchStatus = Model.Batches.Status }) + "#reservations")">Сбросить</a>
         </form>
         @if (Model.Reservations.Rows.Count == 0)
         {
@@ -107,6 +124,7 @@
                     {
                         <a class="button secondary" asp-action="Index" asp-route-search="@Model.Reservations.Search"
                            asp-route-status="@Model.Reservations.Status" asp-route-page="@(Model.Reservations.Page - 1)"
+                           asp-route-batchStatus="@Model.Batches.Status"
                            asp-fragment="reservations">Назад</a>
                     }
                     <span>Страница @Model.Reservations.Page из @Model.Reservations.PageCount</span>
@@ -114,6 +132,7 @@
                     {
                         <a class="button secondary" asp-action="Index" asp-route-search="@Model.Reservations.Search"
                            asp-route-status="@Model.Reservations.Status" asp-route-page="@(Model.Reservations.Page + 1)"
+                           asp-route-batchStatus="@Model.Batches.Status"
                            asp-fragment="reservations">Далее</a>
                     }
                 </nav>
@@ -122,17 +141,47 @@
     </section>
     <section class="panel staff-panel" id="batches">
         <div class="panel-heading"><h2>Партии</h2><a class="button" href="/staff/batches/new">Добавить партию</a></div>
+        <div class="batch-summary">
+            <span class="status status-expired">Срок истёк: @Model.Batches.ExpiredCount</span>
+            <span class="status status-expiringsoon">До 30 дней: @Model.Batches.ExpiringSoonCount</span>
+            <span class="muted">Всего партий: @Model.Batches.TotalCount</span>
+        </div>
+        <nav class="batch-filters" aria-label="Фильтр партий">
+            @foreach (var filter in batchFilters)
+            {
+                <a class="chip @(Model.Batches.Status == filter.Status ? "active" : "")"
+                   aria-current="@(Model.Batches.Status == filter.Status ? "true" : null)" href="@BatchUrl(filter.Status)">@filter.Label</a>
+            }
+        </nav>
+        @if (Model.Batches.Rows.Count == 0)
+        {
+            <p class="muted">Партий по выбранному условию нет.</p>
+        }
+        else
+        {
         <div class="table-wrap">
             <table>
-                <thead><tr><th>Товар</th><th>Серия</th><th>Годен до</th><th>Остаток</th><th>В бронях</th></tr></thead>
+                <thead><tr><th>Товар</th><th>Серия</th><th>Годен до</th><th>Состояние</th><th>Остаток</th><th>В бронях</th></tr></thead>
                 <tbody>
-                @foreach (var row in Model.Batches)
+                @foreach (var row in Model.Batches.Rows)
                 {
-                    <tr><td>@row.ProductName</td><td>@row.Batch.Series</td><td>@row.Batch.ExpiresOn.ToString("dd.MM.yyyy")</td><td>@row.Batch.Quantity</td><td>@row.Batch.Reserved</td></tr>
+                    var label = row.ExpiryStatus switch
+                    {
+                        BatchExpiryStatus.Expired => "Срок истёк",
+                        BatchExpiryStatus.ExpiringSoon => "До 30 дней",
+                        BatchExpiryStatus.Current => "Годен",
+                        _ => "Без остатка"
+                    };
+                    <tr>
+                        <td>@row.ProductName</td><td>@row.Batch.Series</td><td>@row.Batch.ExpiresOn.ToString("dd.MM.yyyy")</td>
+                        <td><span class="status status-@row.ExpiryStatus.ToString().ToLowerInvariant()">@label</span></td>
+                        <td>@row.Batch.Quantity</td><td>@row.Batch.Reserved</td>
+                    </tr>
                 }
                 </tbody>
             </table>
         </div>
+        }
     </section>
     <section class="panel staff-panel" id="products">
         <div class="panel-heading"><h2>Товары</h2><a class="button" href="/staff/products/new">Добавить товар</a></div>
