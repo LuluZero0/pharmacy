@@ -12,6 +12,8 @@
 
 В Development приложение создаёт SQLite через EnsureCreated. Файл базы исключён из Git. Для смены пути задайте ConnectionStrings__Local. Миграции PostgreSQL к SQLite не применяются.
 
+Локальная схема SQLite при запуске дополняется полем PhotoKey и таблицей ProductImages при их отсутствии. Загруженные изображения хранятся отдельно от товаров в виде WebP.
+
 ## PostgreSQL
 
 Команды EF Core используют PharmacyDbContextFactory и строку ConnectionStrings__Pharmacy. Начальная миграция и снимок модели хранятся в Infrastructure/Migrations. После изменения модели создайте новую миграцию и проверьте её на отдельной тестовой базе.

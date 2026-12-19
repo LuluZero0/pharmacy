@@ -5,10 +5,12 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Pharmacy.Domain;
 using Pharmacy.Infrastructure;
 using Pharmacy.Web.Models;
+using Pharmacy.Web.Services;
 
 /// <summary>Защищённые операции сотрудника аптеки.</summary>
 [Authorize(Roles = "Staff")]
@@ -28,7 +30,7 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
         return this.User.IsInRole("Staff") ? this.RedirectToAction(nameof(Index)) : this.View(new StaffLoginForm());
     }
 
-    [AllowAnonymous, HttpPost("login"), ValidateAntiForgeryToken]
+    [AllowAnonymous, HttpPost("login"), EnableRateLimiting("staff-login")]
     public async Task<IActionResult> Login(StaffLoginForm form)
     {
         if (this.ModelState.IsValid)
@@ -162,6 +164,8 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
     }
 
     [HttpPost("products/new"), ValidateAntiForgeryToken]
+    [RequestSizeLimit(ProductImageService.MaxUploadBytes + 65536)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProductImageService.MaxUploadBytes)]
     public async Task<IActionResult> NewProduct(ProductForm input, CancellationToken cancellationToken)
     {
         if (!new[] { "Лекарства", "Медтехника", "Витамины", "Перевязочные", "Уход" }.Contains(input.Category))
@@ -169,15 +173,124 @@ public sealed class StaffController(PharmacyDbContext db, ReservationService res
             this.ModelState.AddModelError(nameof(input.Category), "Выберите категорию из списка.");
         }
 
+        if (!string.IsNullOrEmpty(input.PhotoKey) && !ProductPhotos.Options.ContainsKey(input.PhotoKey))
+        {
+            this.ModelState.AddModelError(nameof(input.PhotoKey), "Выберите фотографию из списка.");
+        }
+
+        byte[]? photo = null;
+        if (this.ModelState.IsValid && input.Photo is not null)
+        {
+            try
+            {
+                photo = await ProductImageService.PrepareAsync(input.Photo, cancellationToken);
+            }
+            catch (InvalidDataException exception)
+            {
+                this.ModelState.AddModelError(nameof(input.Photo), exception.Message);
+            }
+        }
+
         if (this.ModelState.IsValid)
         {
-            this.db.Products.Add(new Product(input.Name, input.Category, input.Form, ToKopecks(input.Price), input.Description));
+            var product = new Product(input.Name, input.Category, input.Form, ToKopecks(input.Price),
+                input.Description, photo is null ? input.PhotoKey : ProductPhotos.Uploaded);
+            this.db.Products.Add(product);
+            if (photo is not null)
+            {
+                this.db.ProductImages.Add(new ProductImage(product, photo));
+            }
+
             await this.db.SaveChangesAsync(cancellationToken);
             this.TempData["Message"] = "Товар добавлен. Добавьте партию для появления в каталоге.";
             return this.RedirectToAction(nameof(Index));
         }
 
         return this.View(input);
+    }
+
+    [HttpGet("products/{id:int}/photo")]
+    public async Task<IActionResult> Photo(int id, CancellationToken cancellationToken)
+    {
+        var product = await this.db.Products.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (product is null)
+        {
+            return this.NotFound();
+        }
+
+        this.ViewData["Product"] = product;
+        return this.View(new ProductPhotoForm());
+    }
+
+    [HttpPost("products/{id:int}/photo"), ValidateAntiForgeryToken]
+    [RequestSizeLimit(ProductImageService.MaxUploadBytes + 65536)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProductImageService.MaxUploadBytes)]
+    public async Task<IActionResult> Photo(int id, ProductPhotoForm form, CancellationToken cancellationToken)
+    {
+        var product = await this.db.Products.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (product is null)
+        {
+            return this.NotFound();
+        }
+
+        byte[]? photo = null;
+        if (this.ModelState.IsValid && form.Photo is not null)
+        {
+            try
+            {
+                photo = await ProductImageService.PrepareAsync(form.Photo, cancellationToken);
+            }
+            catch (InvalidDataException exception)
+            {
+                this.ModelState.AddModelError(nameof(form.Photo), exception.Message);
+            }
+        }
+
+        if (this.ModelState.IsValid && photo is not null)
+        {
+            var image = await this.db.ProductImages.SingleOrDefaultAsync(item => item.ProductId == id, cancellationToken);
+            if (image is null)
+            {
+                this.db.ProductImages.Add(new ProductImage(product, photo));
+            }
+            else
+            {
+                image.Replace(photo);
+            }
+
+            product.ChangePhoto(ProductPhotos.Uploaded);
+            await this.db.SaveChangesAsync(cancellationToken);
+            this.TempData["Message"] = "Фотография товара обновлена.";
+            return this.Redirect("/staff#products");
+        }
+
+        this.ViewData["Product"] = product;
+        return this.View(form);
+    }
+
+    [HttpPost("products/{id:int}/photo/remove"), ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemovePhoto(int id, CancellationToken cancellationToken)
+    {
+        var product = await this.db.Products.SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        if (product is null)
+        {
+            return this.NotFound();
+        }
+
+        if (product.PhotoKey == ProductPhotos.Uploaded)
+        {
+            var image = await this.db.ProductImages.SingleOrDefaultAsync(item => item.ProductId == id, cancellationToken);
+            if (image is not null)
+            {
+                this.db.ProductImages.Remove(image);
+            }
+
+            product.ChangePhoto(null);
+            await this.db.SaveChangesAsync(cancellationToken);
+            this.TempData["Message"] = "Загруженная фотография удалена.";
+        }
+
+        return this.Redirect("/staff#products");
     }
 
     [HttpGet("products/{id:int}/price")]

@@ -243,3 +243,28 @@ td small { display: block; font-size: 12px; }
 .notice { padding: 12px 16px; border-radius: 12px; margin-top: 15px; background: #deefda; color: #275b3b; }
 .notice.error { background: #fbe4dc; color: #843928; }
 .button.secondary { border: 1px solid #cbdccc; color: var(--green-dark); background: white; }
+
+.hero-art { padding: 16px 16px 16px 24px; }
+.hero-art img { width: 100%; height: 310px; max-height: none; object-fit: cover; border-radius: 20px; }
+.product-photo {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1.62;
+    overflow: hidden;
+    background: #e8efeb;
+}
+.product-photo img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.detail-art .product-photo { aspect-ratio: 1.25; }
+.photo-caption { padding: 9px 14px; color: var(--muted); font-size: 13px; background: #fff; }
+.photo-caption a, .credits-page a, .footer-inner a { text-decoration: underline; text-underline-offset: 3px; }
+.staff-photo-preview { margin: 14px 0; overflow: hidden; border-radius: 12px; }
+.catalog-photo-note { color: var(--muted); font-size: 13px; margin-top: 5px; }
+.credits-page { padding-block: 32px; }
+.credits-page li { margin-block: 12px; }
+
+@media (max-width: 720px) {
+    .hero-art { padding: 8px 12px 12px; max-height: none; }
+    .hero-art img { width: 100%; height: 175px; border-radius: 15px; }
+    .detail-art .product-photo { aspect-ratio: 1.8; }
+}

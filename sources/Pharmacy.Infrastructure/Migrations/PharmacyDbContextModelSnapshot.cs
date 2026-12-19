@@ -307,12 +307,30 @@ namespace Pharmacy.Infrastructure.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<string>("PhotoKey")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<long>("PriceKopecks")
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("Pharmacy.Domain.ProductImage", b =>
+                {
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("ProductId");
+
+                    b.ToTable("ProductImages");
                 });
 
             modelBuilder.Entity("Pharmacy.Domain.Reservation", b =>
@@ -480,6 +498,17 @@ namespace Pharmacy.Infrastructure.Migrations
                         .HasForeignKey("ReservationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Pharmacy.Domain.ProductImage", b =>
+                {
+                    b.HasOne("Pharmacy.Domain.Product", "Product")
+                        .WithOne()
+                        .HasForeignKey("Pharmacy.Domain.ProductImage", "ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("Pharmacy.Domain.Reservation", b =>

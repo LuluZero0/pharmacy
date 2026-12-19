@@ -2,15 +2,99 @@ namespace Pharmacy.Web.Tests;
 
 using System.Net;
 using System.Text.RegularExpressions;
+using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
+using Pharmacy.Infrastructure;
+using SkiaSharp;
 
 /// <summary>Проверяет HTTP-сценарий от брони до выдачи.</summary>
 [TestFixture]
 public sealed class AcceptanceTests
 {
+    [Test]
+    public async Task ProductPhotos_StaffUploadsReplacesAndRemoves_PublishesWebp()
+    {
+        using var factory = new TestFactory();
+        factory.UseKestrel(0);
+        factory.StartServer();
+        var address = factory.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
+        using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = new CookieContainer() })
+        {
+            BaseAddress = new Uri(address)
+        };
+        var anonymous = await client.GetAsync("/staff/products/1/photo");
+        Assert.That(anonymous.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        var loginToken = await GetTokenAsync(client, "/staff/login");
+        var login = await client.PostAsync("/staff/login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = loginToken,
+            ["Username"] = "test-staff",
+            ["Password"] = "TestStaff!2026"
+        }));
+        Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+
+        var token = await GetTokenAsync(client, "/staff/products/1/photo");
+        var png = CreatePng();
+        Assert.That(png.Length, Is.GreaterThan(65536));
+        using (var upload = PhotoContent(token, png, "photo.png"))
+        {
+            var response = await client.PostAsync("/staff/products/1/photo", upload);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+
+        var photo = await client.GetAsync("/products/1/photo");
+        Assert.That(photo.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(photo.Content.Headers.ContentType?.MediaType, Is.EqualTo("image/webp"));
+        var bytes = await photo.Content.ReadAsByteArrayAsync();
+        Assert.That(System.Text.Encoding.ASCII.GetString(bytes, 8, 4), Is.EqualTo("WEBP"));
+
+        using (var missingToken = new MultipartFormDataContent())
+        {
+            missingToken.Add(new ByteArrayContent(png), "Photo", "photo.png");
+            var response = await client.PostAsync("/staff/products/1/photo", missingToken);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        }
+
+        using (var invalid = PhotoContent(token, "not an image"u8.ToArray(), "fake.jpg"))
+        {
+            var response = await client.PostAsync("/staff/products/1/photo", invalid);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        }
+
+        Assert.That(await (await client.GetAsync("/products/1/photo")).Content.ReadAsByteArrayAsync(), Is.EqualTo(bytes));
+
+        using (var replacement = PhotoContent(token, png, "replacement.png"))
+        {
+            var response = await client.PostAsync("/staff/products/1/photo", replacement);
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        }
+
+        var remove = await client.PostAsync("/staff/products/1/photo/remove", TokenContent(token));
+        Assert.That(remove.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That((await client.GetAsync("/products/1/photo")).StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+
+        var newToken = await GetTokenAsync(client, "/staff/products/new");
+        using var create = PhotoContent(newToken, png, "new.png");
+        create.Add(new StringContent("Тестовый товар с фото"), "Name");
+        create.Add(new StringContent("Лекарства"), "Category");
+        create.Add(new StringContent("Таблетки"), "Form");
+        create.Add(new StringContent("123"), "Price");
+        create.Add(new StringContent("Описание"), "Description");
+        Assert.That((await client.PostAsync("/staff/products/new", create)).StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PharmacyDbContext>();
+        var id = await db.Products.Where(product => product.Name == "Тестовый товар с фото").Select(product => product.Id).SingleAsync();
+        Assert.That((await client.GetAsync($"/products/{id}/photo")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+    }
+
     [Test]
     public async Task BrowserFlow_ReservationConfirmedAndDispensed_WritesJournal()
     {
@@ -74,6 +158,33 @@ public sealed class AcceptanceTests
 
     private static FormUrlEncodedContent TokenContent(string token) =>
         new(new Dictionary<string, string> { ["__RequestVerificationToken"] = token });
+
+    private static MultipartFormDataContent PhotoContent(string token, byte[] bytes, string filename)
+    {
+        var content = new MultipartFormDataContent();
+        content.Add(new StringContent(token), "__RequestVerificationToken");
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        content.Add(file, "Photo", filename);
+        return content;
+    }
+
+    private static byte[] CreatePng()
+    {
+        using var bitmap = new SKBitmap(180, 180);
+        var random = new Random(42);
+        for (var y = 0; y < bitmap.Height; y++)
+        {
+            for (var x = 0; x < bitmap.Width; x++)
+            {
+                bitmap.SetPixel(x, y, new SKColor((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256)));
+            }
+        }
+
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
 
     private sealed class TestFactory : WebApplicationFactory<Program>
     {

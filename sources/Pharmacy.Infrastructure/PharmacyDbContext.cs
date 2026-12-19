@@ -10,6 +10,7 @@ public sealed class PharmacyDbContext(DbContextOptions<PharmacyDbContext> option
     : IdentityDbContext<IdentityUser>(options)
 {
     public DbSet<Product> Products => this.Set<Product>();
+    public DbSet<ProductImage> ProductImages => this.Set<ProductImage>();
     public DbSet<StockBatch> Batches => this.Set<StockBatch>();
     public DbSet<Reservation> Reservations => this.Set<Reservation>();
     public DbSet<Allocation> Allocations => this.Set<Allocation>();
@@ -24,6 +25,13 @@ public sealed class PharmacyDbContext(DbContextOptions<PharmacyDbContext> option
         product.Property(item => item.Category).HasMaxLength(80).IsRequired();
         product.Property(item => item.Form).HasMaxLength(120).IsRequired();
         product.Property(item => item.Description).HasMaxLength(1200).IsRequired();
+        product.Property(item => item.PhotoKey).HasMaxLength(40);
+        var image = builder.Entity<ProductImage>();
+        image.HasKey(item => item.ProductId);
+        image.Property(item => item.ProductId).ValueGeneratedNever();
+        image.Property(item => item.Data).IsRequired();
+        image.HasOne(item => item.Product).WithOne().HasForeignKey<ProductImage>(item => item.ProductId)
+            .OnDelete(DeleteBehavior.Cascade);
         var batch = builder.Entity<StockBatch>();
         batch.Property(item => item.Series).HasMaxLength(80).IsRequired();
         batch.Property(item => item.Version).IsConcurrencyToken();

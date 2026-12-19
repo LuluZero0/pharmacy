@@ -20,4 +20,10 @@ public sealed class ProductForm
 
     [StringLength(1200), Display(Name = "Описание")]
     public string Description { get; set; } = string.Empty;
+
+    [StringLength(40), Display(Name = "Фотография")]
+    public string? PhotoKey { get; set; }
+
+    [Display(Name = "Загрузить фотографию")]
+    public IFormFile? Photo { get; set; }
 }

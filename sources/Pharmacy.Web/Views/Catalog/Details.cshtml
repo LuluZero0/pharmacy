@@ -6,7 +6,7 @@
 <div class="shell inner-page">
     <a class="back-link" href="/#catalog">← Вернуться в каталог</a>
     <div class="detail-grid">
-        <div class="detail-art">@await Html.PartialAsync("_ProductArt", product.Category)</div>
+        <div class="detail-art">@await Html.PartialAsync("_ProductPhoto", product)<p class="photo-caption">Фотография иллюстративная. <a href="/images/photos/credits.html">Источники фото</a></p></div>
         <div class="detail-copy">
             <span class="eyebrow"><span class="eyebrow-line"></span> @product.Category</span>
             <h1>@product.Name</h1>

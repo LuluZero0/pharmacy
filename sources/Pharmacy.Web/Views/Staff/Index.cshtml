@@ -97,7 +97,12 @@
                 <tbody>
                 @foreach (var product in Model.Products)
                 {
-                    <tr><td>@product.Name</td><td>@product.Category</td><td>@((product.PriceKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td><td><a class="mini-action" href="/staff/products/@product.Id/price">Изменить цену</a></td></tr>
+                    <tr><td>@product.Name</td><td>@product.Category</td><td>@((product.PriceKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td><td>
+                        <div class="row-actions">
+                            <a class="mini-action" href="/staff/products/@product.Id/price">Изменить цену</a>
+                            <a class="mini-action" href="/staff/products/@product.Id/photo">Изменить фото</a>
+                        </div>
+                    </td></tr>
                 }
                 </tbody>
             </table>

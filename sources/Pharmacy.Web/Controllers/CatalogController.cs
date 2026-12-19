@@ -2,9 +2,11 @@ namespace Pharmacy.Web.Controllers;
 
 using System.Data.Common;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Pharmacy.Infrastructure;
 using Pharmacy.Web.Models;
+using Pharmacy.Web.Services;
 
 /// <summary>Публичный каталог и бронирование товаров.</summary>
 public sealed class CatalogController(PharmacyDbContext db, ReservationService reservations, TimeProvider clock,
@@ -48,7 +50,22 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         return item is null ? this.NotFound() : this.View(new ProductViewModel(item, new ReservationForm()));
     }
 
-    [HttpPost("/products/{id:int}/reserve"), ValidateAntiForgeryToken]
+    [HttpGet("/products/{id:int}/photo")]
+    public async Task<IActionResult> Photo(int id, CancellationToken cancellationToken)
+    {
+        var data = await this.db.ProductImages.AsNoTracking()
+            .Where(item => item.ProductId == id && item.Product.IsActive && item.Product.PhotoKey == ProductPhotos.Uploaded)
+            .Select(item => item.Data).SingleOrDefaultAsync(cancellationToken);
+        if (data is null)
+        {
+            return this.NotFound();
+        }
+
+        this.Response.Headers.CacheControl = "no-cache";
+        return this.File(data, "image/webp");
+    }
+
+    [HttpPost("/products/{id:int}/reserve"), EnableRateLimiting("reservations")]
     public async Task<IActionResult> Reserve(int id, ReservationForm form, CancellationToken cancellationToken)
     {
         if (this.ModelState.IsValid)

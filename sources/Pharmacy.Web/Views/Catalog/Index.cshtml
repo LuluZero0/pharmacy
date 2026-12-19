@@ -17,12 +17,12 @@
             </form>
             <div class="hero-note"><span class="note-check">✓</span> Бронирование без оплаты на сайте</div>
         </div>
-        <div class="hero-art" aria-hidden="true"><img src="/images/pharmacy-hero.svg" alt="" /></div>
+        <div class="hero-art" aria-hidden="true"><img src="/images/photos/pharmacy-interior.webp" alt="" fetchpriority="high" /></div>
     </section>
 
     <section class="catalog-section" id="catalog" aria-labelledby="catalog-title">
         <div class="section-heading">
-            <div><span class="eyebrow"><span class="eyebrow-line"></span> Ассортимент</span><h2 id="catalog-title">Каталог товаров</h2></div>
+            <div><span class="eyebrow"><span class="eyebrow-line"></span> Ассортимент</span><h2 id="catalog-title">Каталог товаров</h2><p class="catalog-photo-note">Фотографии иллюстративные. Внешний вид упаковки может отличаться.</p></div>
             <span class="result-count">Найдено: @Model.Items.Count</span>
         </div>
         <div class="filters">
@@ -56,7 +56,7 @@
                 {
                     <article class="product-card">
                         <a class="product-image" href="/products/@item.Product.Id" aria-label="Карточка товара @item.Product.Name">
-                            @await Html.PartialAsync("_ProductArt", item.Product.Category)
+                            @await Html.PartialAsync("_ProductPhoto", item.Product)
                             <span class="stock-badge"><span></span> В наличии</span>
                         </a>
                         <div class="product-body">
