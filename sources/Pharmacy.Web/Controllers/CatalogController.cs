@@ -12,6 +12,7 @@ using Pharmacy.Web.Services;
 public sealed class CatalogController(PharmacyDbContext db, ReservationService reservations, TimeProvider clock,
     ILogger<CatalogController> logger) : Controller
 {
+    private const int PageSize = 12;
     private readonly PharmacyDbContext db = db;
     private readonly ReservationService reservations = reservations;
     private readonly TimeProvider clock = clock;
@@ -19,7 +20,7 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
 
     [HttpGet("/")]
     [HttpGet("/favorites")]
-    public async Task<IActionResult> Index(string? q, string? category, string? sort,
+    public async Task<IActionResult> Index(string? q, string? category, string? sort, string? page,
         [FromQuery] CatalogFilters filters, CancellationToken cancellationToken)
     {
         if (!this.ModelState.IsValid)
@@ -30,7 +31,6 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         var favoritesOnly = this.Request.Path.StartsWithSegments("/favorites");
         var items = await this.LoadItemsAsync(cancellationToken, favoritesOnly);
         var categories = items.Select(item => item.Product.Category).Distinct().Order().ToArray();
-        var total = items.Count;
         if (!string.IsNullOrWhiteSpace(q))
         {
             items = items.Where(item => item.Product.Name.Contains(q.Trim(), StringComparison.CurrentCultureIgnoreCase)
@@ -59,19 +59,28 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
 
         items = sort switch
         {
-            "price-asc" => items.OrderBy(item => item.Product.PriceKopecks).ToList(),
-            "price-desc" => items.OrderByDescending(item => item.Product.PriceKopecks).ToList(),
-            "name" => items.OrderBy(item => item.Product.Name).ToList(),
+            "price-asc" => items.OrderBy(item => item.Product.PriceKopecks).ThenBy(item => item.Product.Id).ToList(),
+            "price-desc" => items.OrderByDescending(item => item.Product.PriceKopecks).ThenBy(item => item.Product.Id).ToList(),
+            "name" => items.OrderBy(item => item.Product.Name).ThenBy(item => item.Product.Id).ToList(),
             _ => items.OrderBy(item => item.Product.Id).ToList()
         };
-        return this.View(new CatalogViewModel(items, categories, q, category, sort, total, favoritesOnly, filters));
+        var resultCount = items.Count;
+        var pageCount = favoritesOnly || resultCount == 0 ? 1 : 1 + (resultCount - 1) / PageSize;
+        var currentPage = int.TryParse(page, out var requestedPage) ? Math.Clamp(requestedPage, 1, pageCount) : 1;
+        if (!favoritesOnly)
+        {
+            items = items.Skip((currentPage - 1) * PageSize).Take(PageSize).ToList();
+        }
+
+        return this.View(new CatalogViewModel(items, categories, q, category, sort, resultCount, favoritesOnly, filters,
+            currentPage, pageCount));
     }
 
     [HttpGet("/products/{id:int}")]
-    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> Details(int id, string? returnUrl, CancellationToken cancellationToken)
     {
         var item = (await this.LoadItemsAsync(cancellationToken, true)).SingleOrDefault(entry => entry.Product.Id == id);
-        return item is null ? this.NotFound() : this.View(new ProductViewModel(item, new ReservationForm()));
+        return item is null ? this.NotFound() : this.View(new ProductViewModel(item, new ReservationForm(), this.CatalogReturnUrl(returnUrl)));
     }
 
     [HttpGet("/products/{id:int}/photo")]
@@ -90,7 +99,7 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
     }
 
     [HttpPost("/products/{id:int}/reserve"), EnableRateLimiting("reservations")]
-    public async Task<IActionResult> Reserve(int id, ReservationForm form, CancellationToken cancellationToken)
+    public async Task<IActionResult> Reserve(int id, ReservationForm form, string? returnUrl, CancellationToken cancellationToken)
     {
         if (this.ModelState.IsValid)
         {
@@ -113,7 +122,7 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         }
 
         var item = (await this.LoadItemsAsync(cancellationToken, true)).SingleOrDefault(entry => entry.Product.Id == id);
-        return item is null ? this.NotFound() : this.View("Details", new ProductViewModel(item, form));
+        return item is null ? this.NotFound() : this.View("Details", new ProductViewModel(item, form, this.CatalogReturnUrl(returnUrl)));
     }
 
     [HttpGet("/receipt/{number:int}")]
@@ -128,6 +137,21 @@ public sealed class CatalogController(PharmacyDbContext db, ReservationService r
         var savedNumber = this.TempData["ReceiptNumber"] as int?;
         var code = this.TempData["ReceiptCode"] as string;
         return this.View(new ReceiptViewModel(number, savedNumber == number ? code : null));
+    }
+
+    private string CatalogReturnUrl(string? value)
+    {
+        if (value is not null && value.Length <= 2048 && this.Url.IsLocalUrl(value))
+        {
+            var pathEnd = value.IndexOfAny(['?', '#']);
+            var path = pathEnd < 0 ? value : value[..pathEnd];
+            if (path.Equals("/", StringComparison.OrdinalIgnoreCase) || path.Equals("/favorites", StringComparison.OrdinalIgnoreCase))
+            {
+                return value;
+            }
+        }
+
+        return "/#catalog";
     }
 
     private async Task<List<CatalogItem>> LoadItemsAsync(CancellationToken cancellationToken, bool includeUnavailable = false)

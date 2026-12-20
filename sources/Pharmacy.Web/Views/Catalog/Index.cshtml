@@ -2,14 +2,15 @@
 @{
     ViewData["Title"] = Model.FavoritesOnly ? "Избранное" : "Каталог";
     var catalogPath = Model.FavoritesOnly ? "/favorites" : "/";
-    string CatalogUrl(string? category, bool clearRanges = false)
+    string CatalogUrl(string? category, bool clearRanges = false, int? page = null)
     {
         var filters = clearRanges ? new CatalogFilters() : Model.Filters;
         return $"{catalogPath}?q={Uri.EscapeDataString(Model.Query ?? "")}"
             + $"&category={Uri.EscapeDataString(category ?? "")}&sort={Uri.EscapeDataString(Model.Sort ?? "")}"
             + $"&minPrice={filters.MinPrice?.ToString(CultureInfo.InvariantCulture)}"
             + $"&maxPrice={filters.MaxPrice?.ToString(CultureInfo.InvariantCulture)}"
-            + $"&minAvailable={filters.MinAvailable?.ToString(CultureInfo.InvariantCulture)}#catalog";
+            + $"&minAvailable={filters.MinAvailable?.ToString(CultureInfo.InvariantCulture)}"
+            + (page.HasValue ? $"&page={page.Value}" : "") + "#catalog";
     }
     string? FieldValue(string key, string? fallback) =>
         ViewData.ModelState.TryGetValue(key, out var entry) ? entry.AttemptedValue : fallback;
@@ -57,7 +58,7 @@
     <section class="catalog-section" id="catalog" aria-labelledby="catalog-title">
         <div class="section-heading">
             <div><span class="eyebrow"><span class="eyebrow-line"></span> Ассортимент</span><h2 id="catalog-title" tabindex="-1">@(Model.FavoritesOnly ? "Сохранённые товары" : "Каталог товаров")</h2><p class="catalog-photo-note">Фотографии иллюстративные. Внешний вид упаковки может отличаться.</p></div>
-            <span class="result-count" data-result-count>Найдено: @(Model.FavoritesOnly ? 0 : Model.Items.Count)</span>
+            <span class="result-count" data-result-count>Найдено: @(Model.FavoritesOnly ? 0 : Model.ResultCount)</span>
         </div>
         <div class="filters">
             <nav class="category-list" aria-label="Категории товаров">
@@ -125,9 +126,11 @@
             <div class="product-grid">
                 @foreach (var item in Model.Items)
                 {
+                    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}#catalog";
+                    var productUrl = $"/products/{item.Product.Id}?returnUrl={Uri.EscapeDataString(returnUrl)}";
                     <article class="product-card" data-product-id="@item.Product.Id" hidden="@Model.FavoritesOnly">
                         <div class="product-visual">
-                            <a class="product-image" href="/products/@item.Product.Id" aria-label="Карточка товара @item.Product.Name">
+                            <a class="product-image" href="@productUrl" aria-label="Карточка товара @item.Product.Name">
                                 @await Html.PartialAsync("_ProductPhoto", item.Product)
                                 <span class="stock-badge @(item.Available == 0 ? "out-of-stock" : "")"><span></span> @(item.Available > 0 ? "В наличии" : "Нет в наличии")</span>
                             </a>
@@ -138,17 +141,59 @@
                         </div>
                         <div class="product-body">
                             <span class="product-category">@item.Product.Category</span>
-                            <h3><a href="/products/@item.Product.Id">@item.Product.Name</a></h3>
+                            <h3><a href="@productUrl">@item.Product.Name</a></h3>
                             <p>@item.Product.Form</p>
                             <p class="card-availability">Доступно упаковок: @item.Available</p>
                             <div class="card-bottom">
                                 <strong>@((item.Product.PriceKopecks / 100m).ToString(item.Product.PriceKopecks % 100 == 0 ? "N0" : "N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</strong>
-                                <a class="card-action" href="/products/@item.Product.Id" aria-label="Открыть @item.Product.Name">↗</a>
+                                <a class="card-action" href="@productUrl" aria-label="Открыть @item.Product.Name">↗</a>
                             </div>
                         </div>
                     </article>
                 }
             </div>
+        }
+        @if (Model.PageCount > 1)
+        {
+            var firstPage = Math.Max(1, Model.Page - 2);
+            var lastPage = Math.Min(Model.PageCount, Model.Page + 2);
+            <nav class="catalog-pagination" aria-label="Страницы каталога">
+                @if (Model.Page > 1)
+                {
+                    <a href="@CatalogUrl(Model.Category, page: Model.Page - 1)" rel="prev">← Назад</a>
+                }
+                @if (firstPage > 1)
+                {
+                    <a href="@CatalogUrl(Model.Category, page: 1)">1</a>
+                    @if (firstPage > 2)
+                    {
+                        <span aria-hidden="true">…</span>
+                    }
+                }
+                @for (var number = firstPage; number <= lastPage; number++)
+                {
+                    if (number == Model.Page)
+                    {
+                        <span aria-current="page" aria-label="Страница @number">@number</span>
+                    }
+                    else
+                    {
+                        <a href="@CatalogUrl(Model.Category, page: number)" aria-label="Страница @number">@number</a>
+                    }
+                }
+                @if (lastPage < Model.PageCount)
+                {
+                    @if (lastPage < Model.PageCount - 1)
+                    {
+                        <span aria-hidden="true">…</span>
+                    }
+                    <a href="@CatalogUrl(Model.Category, page: Model.PageCount)">@Model.PageCount</a>
+                }
+                @if (Model.Page < Model.PageCount)
+                {
+                    <a href="@CatalogUrl(Model.Category, page: Model.Page + 1)" rel="next">Далее →</a>
+                }
+            </nav>
         }
     </section>
     @if (!Model.FavoritesOnly)

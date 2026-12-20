@@ -4,7 +4,7 @@
     var product = Model.Item.Product;
 }
 <div class="shell inner-page">
-    <a class="back-link" href="/#catalog">← Вернуться в каталог</a>
+    <a class="back-link" href="@Model.ReturnUrl">← Вернуться к списку</a>
     <div class="detail-grid">
         <div class="detail-art">@await Html.PartialAsync("_ProductPhoto", product)<p class="photo-caption">Фотография иллюстративная. <a href="/images/photos/credits.html">Источники фото</a></p></div>
         <div class="detail-copy">
@@ -23,6 +23,7 @@
             {
             <form class="reservation-form" method="post" action="/products/@product.Id/reserve">
                 @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
                 <label for="customer-name">Ваше имя</label>
                 <input id="customer-name" name="Name" value="@Model.Form.Name" autocomplete="name" required maxlength="120" />
                 <label for="customer-phone">Телефон</label>
