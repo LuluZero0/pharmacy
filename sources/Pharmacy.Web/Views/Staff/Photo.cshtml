@@ -1,0 +1,29 @@
+@model ProductPhotoForm
+@using Pharmacy.Web.Services
+@{
+    ViewData["Title"] = "Фотография товара";
+    var product = (Product)ViewData["Product"]!;
+}
+<div class="shell inner-page">
+    <div class="auth-card panel">
+        <a class="back-link" href="/staff#products">← В кабинет</a>
+        <h1 class="page-title">Фотография товара</h1>
+        <p>@product.Name</p>
+        <div class="staff-photo-preview">@await Html.PartialAsync("_ProductPhoto", product)</div>
+        <form class="panel-form" method="post" action="/staff/products/@product.Id/photo" enctype="multipart/form-data">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="validation"></div>
+            <label asp-for="Photo"></label>
+            <input asp-for="Photo" type="file" accept="image/jpeg,image/png,image/webp" required />
+            <small class="muted">JPEG, PNG или WebP до 5 МБ и 12 Мп.</small>
+            <button class="button" type="submit">Сохранить фото</button>
+        </form>
+        @if (product.PhotoKey == ProductPhotos.Uploaded)
+        {
+            <form class="panel-form" method="post" action="/staff/products/@product.Id/photo/remove">
+                @Html.AntiForgeryToken()
+                <button class="button secondary" type="submit">Удалить загруженное фото</button>
+            </form>
+        }
+    </div>
+</div>
