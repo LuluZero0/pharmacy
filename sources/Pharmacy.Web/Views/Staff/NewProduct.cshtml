@@ -1,0 +1,27 @@
+@model ProductForm
+@{
+    ViewData["Title"] = "Новый товар";
+}
+<div class="shell inner-page">
+    <div class="auth-card panel">
+        <a class="back-link" href="/staff#products">← В кабинет</a>
+        <h1 class="page-title">Новый товар</h1>
+        <form class="panel-form" method="post" action="/staff/products/new">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="All" class="validation"></div>
+            <label asp-for="Name"></label><input asp-for="Name" required />
+            <label asp-for="Category"></label>
+            <select asp-for="Category" required>
+                <option value="">Выберите категорию</option>
+                @foreach (var category in new[] { "Лекарства", "Медтехника", "Витамины", "Перевязочные", "Уход" })
+                {
+                    <option value="@category">@category</option>
+                }
+            </select>
+            <label asp-for="Form"></label><input asp-for="Form" required />
+            <label asp-for="Price"></label><input asp-for="Price" type="number" min="0.01" max="1000000" step="0.01" required />
+            <label asp-for="Description"></label><textarea asp-for="Description" rows="3"></textarea>
+            <button class="button" type="submit">Добавить товар</button>
+        </form>
+    </div>
+</div>
