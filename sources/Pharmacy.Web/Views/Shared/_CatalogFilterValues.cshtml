@@ -1,0 +1,4 @@
+@model CatalogFilters
+<input type="hidden" name="minPrice" value="@Model.MinPrice?.ToString(CultureInfo.InvariantCulture)" />
+<input type="hidden" name="maxPrice" value="@Model.MaxPrice?.ToString(CultureInfo.InvariantCulture)" />
+<input type="hidden" name="minAvailable" value="@Model.MinAvailable?.ToString(CultureInfo.InvariantCulture)" />

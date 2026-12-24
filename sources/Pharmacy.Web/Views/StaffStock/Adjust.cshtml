@@ -1,0 +1,28 @@
+@model StockAdjustmentForm
+@{
+    ViewData["Title"] = "Корректировка остатка";
+    var row = (StaffBatchRow)ViewData["Batch"]!;
+}
+<div class="shell inner-page">
+    <div class="auth-card panel">
+        <a class="back-link" href="/staff#batches">← К партиям</a>
+        <span class="eyebrow">Учёт партий</span>
+        <h1 class="page-title">Корректировка остатка</h1>
+        <p><strong>@row.ProductName</strong> · Серия @row.Batch.Series</p>
+        <p class="muted">Текущий остаток: @row.Batch.Quantity. В бронях: @row.Batch.Reserved.</p>
+        @if (TempData["Error"] is string error)
+        {
+            <div class="notice error" role="alert">@error</div>
+        }
+        <form class="panel-form" method="post" action="/staff/batches/@row.Batch.Id/adjust">
+            @Html.AntiForgeryToken()
+            <input asp-for="Version" type="hidden" />
+            <div asp-validation-summary="All" class="validation"></div>
+            <label asp-for="Quantity"></label>
+            <input asp-for="Quantity" type="number" min="@row.Batch.Reserved" max="100000" required />
+            <label asp-for="Reason"></label>
+            <textarea asp-for="Reason" minlength="5" maxlength="300" rows="3" required placeholder="Например, результат пересчёта"></textarea>
+            <button class="button" type="submit">Сохранить корректировку</button>
+        </form>
+    </div>
+</div>
