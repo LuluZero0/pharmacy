@@ -1,0 +1,166 @@
+@model CatalogViewModel
+@{
+    ViewData["Title"] = Model.FavoritesOnly ? "Избранное" : "Каталог";
+    var catalogPath = Model.FavoritesOnly ? "/favorites" : "/";
+    string CatalogUrl(string? category, bool clearRanges = false)
+    {
+        var filters = clearRanges ? new CatalogFilters() : Model.Filters;
+        return $"{catalogPath}?q={Uri.EscapeDataString(Model.Query ?? "")}"
+            + $"&category={Uri.EscapeDataString(category ?? "")}&sort={Uri.EscapeDataString(Model.Sort ?? "")}"
+            + $"&minPrice={filters.MinPrice?.ToString(CultureInfo.InvariantCulture)}"
+            + $"&maxPrice={filters.MaxPrice?.ToString(CultureInfo.InvariantCulture)}"
+            + $"&minAvailable={filters.MinAvailable?.ToString(CultureInfo.InvariantCulture)}#catalog";
+    }
+    string? FieldValue(string key, string? fallback) =>
+        ViewData.ModelState.TryGetValue(key, out var entry) ? entry.AttemptedValue : fallback;
+}
+<div class="shell" data-catalog-page data-favorites-page="@(Model.FavoritesOnly ? "true" : "false")">
+    @if (!Model.FavoritesOnly)
+    {
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+            <span class="eyebrow"><span class="eyebrow-line"></span> Аптечный каталог</span>
+            <h1 id="hero-title">Найдите нужное<br />в аптеке</h1>
+            <p>Проверьте наличие и забронируйте товары для получения в аптеке.</p>
+            <form class="hero-search" method="get" action="/#catalog">
+                <input type="hidden" name="category" value="@Model.Category" />
+                <input type="hidden" name="sort" value="@Model.Sort" />
+                @await Html.PartialAsync("_CatalogFilterValues", Model.Filters)
+                <label class="sr-only" for="search">Поиск по названию</label>
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                <input id="search" name="q" value="@Model.Query" placeholder="Название товара или форма" maxlength="100" />
+                <button type="submit">Найти <span aria-hidden="true">→</span></button>
+            </form>
+            <div class="hero-note"><span class="note-check">✓</span> Бронирование без оплаты на сайте</div>
+        </div>
+        <div class="hero-art" aria-hidden="true"><img src="/images/photos/pharmacy-interior.webp" alt="" fetchpriority="high" /></div>
+    </section>
+    }
+    else
+    {
+        <section class="favorites-heading">
+            <span class="eyebrow"><span class="eyebrow-line"></span> Каталог</span>
+            <h1 class="page-title">Избранные товары</h1>
+            <p>Сохранённые товары доступны в этом браузере.</p>
+            <form class="hero-search" method="get" action="/favorites#catalog">
+                <input type="hidden" name="category" value="@Model.Category" />
+                <input type="hidden" name="sort" value="@Model.Sort" />
+                @await Html.PartialAsync("_CatalogFilterValues", Model.Filters)
+                <label class="sr-only" for="favorite-search">Поиск по названию</label>
+                <input id="favorite-search" name="q" value="@Model.Query" placeholder="Название товара или форма" maxlength="100" />
+                <button type="submit">Найти <span aria-hidden="true">→</span></button>
+            </form>
+            <noscript><p class="notice">Для просмотра избранного включите JavaScript в браузере.</p></noscript>
+        </section>
+    }
+
+    <section class="catalog-section" id="catalog" aria-labelledby="catalog-title">
+        <div class="section-heading">
+            <div><span class="eyebrow"><span class="eyebrow-line"></span> Ассортимент</span><h2 id="catalog-title" tabindex="-1">@(Model.FavoritesOnly ? "Сохранённые товары" : "Каталог товаров")</h2><p class="catalog-photo-note">Фотографии иллюстративные. Внешний вид упаковки может отличаться.</p></div>
+            <span class="result-count" data-result-count>Найдено: @(Model.FavoritesOnly ? 0 : Model.Items.Count)</span>
+        </div>
+        <div class="filters">
+            <nav class="category-list" aria-label="Категории товаров">
+                <a class="chip @(string.IsNullOrEmpty(Model.Category) ? "active" : "")" href="@CatalogUrl(null)">Все товары</a>
+                @foreach (var category in Model.Categories)
+                {
+                    <a class="chip @(Model.Category == category ? "active" : "")" href="@CatalogUrl(category)">@category</a>
+                }
+            </nav>
+            <form method="get" action="@catalogPath#catalog" class="sort-form">
+                <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="category" value="@Model.Category" />
+                @await Html.PartialAsync("_CatalogFilterValues", Model.Filters)
+                <label class="sr-only" for="sort">Сортировка</label>
+                <select id="sort" name="sort" data-auto-submit>
+                    <option value="" selected="@(string.IsNullOrEmpty(Model.Sort))">По умолчанию</option>
+                    <option value="name" selected="@(Model.Sort == "name")">По названию</option>
+                    <option value="price-asc" selected="@(Model.Sort == "price-asc")">Сначала дешевле</option>
+                    <option value="price-desc" selected="@(Model.Sort == "price-desc")">Сначала дороже</option>
+                </select>
+                <noscript><button type="submit">Применить</button></noscript>
+            </form>
+        </div>
+        <details class="catalog-filters" open="@(!ViewData.ModelState.IsValid || Model.Filters.MinPrice.HasValue || Model.Filters.MaxPrice.HasValue || Model.Filters.MinAvailable.HasValue)">
+            <summary>Цена и наличие</summary>
+            <form class="catalog-range-form" method="get" action="@catalogPath#catalog">
+                <input type="hidden" name="q" value="@Model.Query" />
+                <input type="hidden" name="category" value="@Model.Category" />
+                <input type="hidden" name="sort" value="@Model.Sort" />
+                <div asp-validation-summary="All" class="validation"></div>
+                <div>
+                    <label for="min-price">Цена от, ₽</label>
+                    <input id="min-price" name="minPrice" type="number" min="0" max="1000000" step="0.01"
+                           value="@FieldValue("MinPrice", Model.Filters.MinPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Без границы" />
+                </div>
+                <div>
+                    <label for="max-price">Цена до, ₽</label>
+                    <input id="max-price" name="maxPrice" type="number" min="0" max="1000000" step="0.01"
+                           value="@FieldValue("MaxPrice", Model.Filters.MaxPrice?.ToString(CultureInfo.InvariantCulture))" placeholder="Без границы" />
+                </div>
+                <div>
+                    <label for="min-available">Упаковок от</label>
+                    <input id="min-available" name="minAvailable" type="number" min="1" max="1000000" step="1"
+                           value="@FieldValue("MinAvailable", Model.Filters.MinAvailable?.ToString(CultureInfo.InvariantCulture))" placeholder="Любое число" />
+                </div>
+                <button class="button" type="submit">Применить</button>
+                <a class="button secondary" href="@CatalogUrl(Model.Category, true)">Сбросить</a>
+            </form>
+        </details>
+        @if (Model.FavoritesOnly)
+        {
+            <div class="empty-state" data-favorites-empty hidden>
+                <h3>Товары не найдены</h3>
+                <p>Добавьте товары в избранное или измените выбранные фильтры.</p>
+                <a class="button" href="/#catalog">Перейти в каталог</a>
+                <a class="button secondary" href="/favorites#catalog">Сбросить фильтры</a>
+            </div>
+        }
+        @if (Model.Items.Count == 0 && !Model.FavoritesOnly)
+        {
+            <div class="empty-state"><h3>Товары не найдены</h3><p>Измените запрос или выберите другую категорию.</p><a class="button" href="/#catalog">Сбросить фильтры</a></div>
+        }
+        @if (Model.Items.Count > 0)
+        {
+            <div class="product-grid">
+                @foreach (var item in Model.Items)
+                {
+                    <article class="product-card" data-product-id="@item.Product.Id" hidden="@Model.FavoritesOnly">
+                        <div class="product-visual">
+                            <a class="product-image" href="/products/@item.Product.Id" aria-label="Карточка товара @item.Product.Name">
+                                @await Html.PartialAsync("_ProductPhoto", item.Product)
+                                <span class="stock-badge @(item.Available == 0 ? "out-of-stock" : "")"><span></span> @(item.Available > 0 ? "В наличии" : "Нет в наличии")</span>
+                            </a>
+                            <button class="favorite-button favorite-card" type="button" data-favorite-id="@item.Product.Id" data-favorite-name="@item.Product.Name"
+                                    aria-label="В избранное: @item.Product.Name" aria-pressed="false" hidden>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.1 12.8a5.4 5.4 0 0 1 7.9-7.3 5.4 5.4 0 0 1 7.9 7.3Z" /></svg>
+                            </button>
+                        </div>
+                        <div class="product-body">
+                            <span class="product-category">@item.Product.Category</span>
+                            <h3><a href="/products/@item.Product.Id">@item.Product.Name</a></h3>
+                            <p>@item.Product.Form</p>
+                            <p class="card-availability">Доступно упаковок: @item.Available</p>
+                            <div class="card-bottom">
+                                <strong>@((item.Product.PriceKopecks / 100m).ToString(item.Product.PriceKopecks % 100 == 0 ? "N0" : "N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</strong>
+                                <a class="card-action" href="/products/@item.Product.Id" aria-label="Открыть @item.Product.Name">↗</a>
+                            </div>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+    @if (!Model.FavoritesOnly)
+    {
+    <section class="how-section" id="how-it-works" aria-labelledby="how-title">
+        <span class="eyebrow"><span class="eyebrow-line"></span> Порядок действий</span>
+        <h2 id="how-title">Как забронировать</h2>
+        <div class="steps">
+            <div><span>01</span><h3>Выберите товар</h3><p>Откройте карточку и проверьте наличие.</p></div>
+            <div><span>02</span><h3>Оставьте контакты</h3><p>Укажите количество и отправьте бронь.</p></div>
+            <div><span>03</span><h3>Получите в аптеке</h3><p>Сотрудник подтвердит бронь перед выдачей.</p></div>
+        </div>
+    </section>
+    }
+</div>
