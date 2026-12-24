@@ -1,0 +1,156 @@
+@model StaffDashboard
+@{
+    ViewData["Title"] = "Кабинет сотрудника";
+    string ChangeUrl(int id, string operation) => Url.Action("Change", "Staff", new
+    {
+        id,
+        operation,
+        search = Model.Reservations.Search,
+        status = Model.Reservations.Status,
+        page = Model.Reservations.Page
+    })!;
+}
+<div class="shell inner-page staff-page">
+    <div class="staff-heading">
+        <div><span class="eyebrow"><span class="eyebrow-line"></span> Управление</span><h1 class="page-title">Кабинет сотрудника</h1></div>
+        <form method="post" action="/staff/logout">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="button secondary">Выйти</button>
+        </form>
+    </div>
+    @if (TempData["Message"] is string message)
+    {
+        <div class="notice" role="status">@message</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="notice error" role="alert">@error</div>
+    }
+    <nav class="staff-nav" aria-label="Разделы кабинета">
+        <a href="#reservations">Брони</a>
+        <a href="#batches">Партии</a>
+        <a href="#products">Товары</a>
+        <a href="/staff/dispenses">Журнал выдачи ↗</a>
+    </nav>
+    <section class="panel staff-panel" id="reservations">
+        <div class="panel-heading"><h2>Бронирования</h2><span>Найдено: @Model.Reservations.TotalCount</span></div>
+        <form class="staff-filters" method="get" action="/staff#reservations">
+            <div>
+                <label for="reservation-search">Номер или товар</label>
+                <input id="reservation-search" name="search" value="@Model.Reservations.Search"
+                       maxlength="100" placeholder="Например, 12 или термометр" />
+            </div>
+            <div>
+                <label for="reservation-status">Статус</label>
+                <select id="reservation-status" name="status">
+                    <option value="" selected="@(Model.Reservations.Status is null)">Все статусы</option>
+                    <option value="Pending" selected="@(Model.Reservations.Status == ReservationStatus.Pending)">Новая</option>
+                    <option value="Confirmed" selected="@(Model.Reservations.Status == ReservationStatus.Confirmed)">Подтверждена</option>
+                    <option value="Cancelled" selected="@(Model.Reservations.Status == ReservationStatus.Cancelled)">Отменена</option>
+                    <option value="Completed" selected="@(Model.Reservations.Status == ReservationStatus.Completed)">Выдана</option>
+                </select>
+            </div>
+            <button class="button" type="submit">Найти</button>
+            <a class="button secondary" href="/staff#reservations">Сбросить</a>
+        </form>
+        @if (Model.Reservations.Rows.Count == 0)
+        {
+            <p class="muted">Брони не найдены. Проверьте условия поиска или сбросьте фильтры.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Бронь</th><th>Товар</th><th>Контакт</th><th>Сумма</th><th>Статус</th><th>Действия</th></tr></thead>
+                    <tbody>
+                    @foreach (var row in Model.Reservations.Rows)
+                    {
+                        var r = row.Reservation;
+                        var status = r.Status switch
+                        {
+                            ReservationStatus.Pending => "Новая",
+                            ReservationStatus.Confirmed => "Подтверждена",
+                            ReservationStatus.Cancelled => "Отменена",
+                            _ => "Выдана"
+                        };
+                        <tr>
+                            <td>№ @r.Id<small>@r.CreatedAtUtc.ToUniversalTime().ToString("dd.MM.yyyy HH:mm 'UTC'", CultureInfo.InvariantCulture)</small></td>
+                            <td><strong>@row.ProductName</strong><small>Упаковок: @r.Quantity</small></td>
+                            <td>@r.CustomerName<small>@r.Phone</small></td>
+                            <td>@((r.TotalKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td>
+                            <td><span class="status status-@r.Status.ToString().ToLowerInvariant()">@status</span></td>
+                            <td>
+                                <div class="row-actions">
+                                    @if (r.Status == ReservationStatus.Pending)
+                                    {
+                                        <form method="post" action="@ChangeUrl(r.Id, "confirm")">@Html.AntiForgeryToken()<button class="mini-action" type="submit">Подтвердить</button></form>
+                                    }
+                                    @if (r.Status == ReservationStatus.Confirmed)
+                                    {
+                                        <form method="post" action="@ChangeUrl(r.Id, "complete")">@Html.AntiForgeryToken()<button class="mini-action" type="submit">Выдать</button></form>
+                                    }
+                                    @if (r.Status is ReservationStatus.Pending or ReservationStatus.Confirmed)
+                                    {
+                                        <form method="post" action="@ChangeUrl(r.Id, "cancel")">@Html.AntiForgeryToken()<button class="mini-action quiet" type="submit">Отменить</button></form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.Reservations.PageCount > 1)
+            {
+                <nav class="staff-pagination" aria-label="Страницы бронирований">
+                    @if (Model.Reservations.Page > 1)
+                    {
+                        <a class="button secondary" asp-action="Index" asp-route-search="@Model.Reservations.Search"
+                           asp-route-status="@Model.Reservations.Status" asp-route-page="@(Model.Reservations.Page - 1)"
+                           asp-fragment="reservations">Назад</a>
+                    }
+                    <span>Страница @Model.Reservations.Page из @Model.Reservations.PageCount</span>
+                    @if (Model.Reservations.Page < Model.Reservations.PageCount)
+                    {
+                        <a class="button secondary" asp-action="Index" asp-route-search="@Model.Reservations.Search"
+                           asp-route-status="@Model.Reservations.Status" asp-route-page="@(Model.Reservations.Page + 1)"
+                           asp-fragment="reservations">Далее</a>
+                    }
+                </nav>
+            }
+        }
+    </section>
+    <section class="panel staff-panel" id="batches">
+        <div class="panel-heading"><h2>Партии</h2><a class="button" href="/staff/batches/new">Добавить партию</a></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Товар</th><th>Серия</th><th>Годен до</th><th>Остаток</th><th>В бронях</th></tr></thead>
+                <tbody>
+                @foreach (var row in Model.Batches)
+                {
+                    <tr><td>@row.ProductName</td><td>@row.Batch.Series</td><td>@row.Batch.ExpiresOn.ToString("dd.MM.yyyy")</td><td>@row.Batch.Quantity</td><td>@row.Batch.Reserved</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel staff-panel" id="products">
+        <div class="panel-heading"><h2>Товары</h2><a class="button" href="/staff/products/new">Добавить товар</a></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Название</th><th>Категория</th><th>Цена</th><th>Действие</th></tr></thead>
+                <tbody>
+                @foreach (var product in Model.Products)
+                {
+                    <tr><td>@product.Name</td><td>@product.Category</td><td>@((product.PriceKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td><td>
+                        <div class="row-actions">
+                            <a class="mini-action" href="/staff/products/@product.Id/price">Изменить цену</a>
+                            <a class="mini-action" href="/staff/products/@product.Id/photo">Изменить фото</a>
+                        </div>
+                    </td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
