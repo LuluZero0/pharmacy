@@ -1,0 +1,111 @@
+@model StaffDashboard
+@{
+    ViewData["Title"] = "Кабинет сотрудника";
+}
+<div class="shell inner-page staff-page">
+    <div class="staff-heading">
+        <div><span class="eyebrow"><span class="eyebrow-line"></span> Управление</span><h1 class="page-title">Кабинет сотрудника</h1></div>
+        <form method="post" action="/staff/logout">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="button secondary">Выйти</button>
+        </form>
+    </div>
+    @if (TempData["Message"] is string message)
+    {
+        <div class="notice" role="status">@message</div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="notice error" role="alert">@error</div>
+    }
+    <nav class="staff-nav" aria-label="Разделы кабинета">
+        <a href="#reservations">Брони</a>
+        <a href="#batches">Партии</a>
+        <a href="#products">Товары</a>
+        <a href="/staff/dispenses">Журнал выдачи ↗</a>
+    </nav>
+    <section class="panel staff-panel" id="reservations">
+        <div class="panel-heading"><h2>Бронирования</h2><span>Записей: @Model.Reservations.Count</span></div>
+        @if (Model.Reservations.Count == 0)
+        {
+            <p class="muted">Броней пока нет. Создайте бронь в публичном каталоге.</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Бронь</th><th>Товар</th><th>Контакт</th><th>Сумма</th><th>Статус</th><th>Действия</th></tr></thead>
+                    <tbody>
+                    @foreach (var row in Model.Reservations)
+                    {
+                        var r = row.Reservation;
+                        var status = r.Status switch
+                        {
+                            ReservationStatus.Pending => "Новая",
+                            ReservationStatus.Confirmed => "Подтверждена",
+                            ReservationStatus.Cancelled => "Отменена",
+                            _ => "Выдана"
+                        };
+                        <tr>
+                            <td>№ @r.Id</td>
+                            <td><strong>@row.ProductName</strong><small>Упаковок: @r.Quantity</small></td>
+                            <td>@r.CustomerName<small>@r.Phone</small></td>
+                            <td>@((r.TotalKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td>
+                            <td><span class="status status-@r.Status.ToString().ToLowerInvariant()">@status</span></td>
+                            <td>
+                                <div class="row-actions">
+                                    @if (r.Status == ReservationStatus.Pending)
+                                    {
+                                        <form method="post" action="/staff/reservations/@r.Id/confirm">@Html.AntiForgeryToken()<button class="mini-action" type="submit">Подтвердить</button></form>
+                                    }
+                                    @if (r.Status == ReservationStatus.Confirmed)
+                                    {
+                                        <form method="post" action="/staff/reservations/@r.Id/complete">@Html.AntiForgeryToken()<button class="mini-action" type="submit">Выдать</button></form>
+                                    }
+                                    @if (r.Status is ReservationStatus.Pending or ReservationStatus.Confirmed)
+                                    {
+                                        <form method="post" action="/staff/reservations/@r.Id/cancel">@Html.AntiForgeryToken()<button class="mini-action quiet" type="submit">Отменить</button></form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+    <section class="panel staff-panel" id="batches">
+        <div class="panel-heading"><h2>Партии</h2><a class="button" href="/staff/batches/new">Добавить партию</a></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Товар</th><th>Серия</th><th>Годен до</th><th>Остаток</th><th>В бронях</th></tr></thead>
+                <tbody>
+                @foreach (var row in Model.Batches)
+                {
+                    <tr><td>@row.ProductName</td><td>@row.Batch.Series</td><td>@row.Batch.ExpiresOn.ToString("dd.MM.yyyy")</td><td>@row.Batch.Quantity</td><td>@row.Batch.Reserved</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="panel staff-panel" id="products">
+        <div class="panel-heading"><h2>Товары</h2><a class="button" href="/staff/products/new">Добавить товар</a></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Название</th><th>Категория</th><th>Цена</th><th>Действие</th></tr></thead>
+                <tbody>
+                @foreach (var product in Model.Products)
+                {
+                    <tr><td>@product.Name</td><td>@product.Category</td><td>@((product.PriceKopecks / 100m).ToString("N2", CultureInfo.GetCultureInfo("ru-RU"))) ₽</td><td>
+                        <div class="row-actions">
+                            <a class="mini-action" href="/staff/products/@product.Id/price">Изменить цену</a>
+                            <a class="mini-action" href="/staff/products/@product.Id/photo">Изменить фото</a>
+                        </div>
+                    </td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
